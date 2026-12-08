@@ -142,7 +142,7 @@ button:hover:not(:disabled){transform:translateY(-1px)}
 
 <script>
 // 1) Paste your Apps Script Web App URL (ends with /exec) between the quotes:
-const API_URL = "https://script.google.com/macros/s/AKfycbzGHk7npi2ZBIXN85PaPHeLbwgtPls4MOZ9CDSm-u8vv7r7Z5_e0B7a1S0YJ6k04Kc3gQ/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbxavR9--WjItLDeDXP3oPkOVWPbhwSKVXVemLCUHq_nOQBwlww8HFvq8vXE9ey0q8blzA/exec";
 
 const app = document.getElementById("app");
 const bar = document.getElementById("bar");
@@ -276,7 +276,8 @@ function examCard(x) {
   return el("section", { class: "card" },
     el("div", { class: "row" },
       el("div", {}, el("h2", {}, x.title),
-        el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks"), el("span", {}, att),
+        el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks"),
+          x.negative_marks > 0 ? el("span", {}, "−" + x.negative_marks + " per wrong MCQ") : null, el("span", {}, att),
           x.bonus_points ? el("span", {}, "+" + x.bonus_points + " bonus points available") : null)),
       el("div", { class: "btns" }, x.categories.map(c => el("span", { class: "tag" }, c)),
         wt ? el("span", { class: "tag" + (w.state === "open" ? "" : " req") }, wt) : null)),
@@ -322,7 +323,7 @@ function showEntry(x, mode, note, roll) {
   render(
     el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams")),
     el("h1", {}, x.title),
-    el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks")),
+    el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks"), x.negative_marks > 0 ? el("span", {}, "−" + x.negative_marks + " per wrong MCQ") : null),
     el("section", { class: "card" },
       note ? el("p", { class: "okmsg" }, note) : null,
       roll ? el("div", { class: "rollbox" }, el("small", {}, "Your roll number"), el("b", {}, roll)) : null,
@@ -330,6 +331,7 @@ function showEntry(x, mode, note, roll) {
       w.state === "closed" ? el("div", { class: "alert" }, "This exam is closed. Enter your details to view an existing result.") : null,
       x.anti_cheat ? el("div", { class: "alert red" }, "Security: leaving this page can trigger a warning. Repeated exits may submit your exam automatically.") : null,
       x.block_screenshots ? el("div", { class: "alert" }, "Screenshot/print detection is enabled. The configured attempt limit is " + (x.screenshot_limit || "not set") + ". A browser cannot reliably block screenshots taken with hardware buttons, quick settings, gesture controls or system-level capture menus. Detected page exits and keyboard shortcuts can be counted, but this is not OS-level blocking.") : null,
+      x.negative_marks > 0 ? el("div", { class: "alert" }, "Negative marking: each incorrect MCQ answer deducts " + x.negative_marks + " marks. Unanswered questions and paragraph answers are not penalized.") : null,
       asks.map(k => el("div", {}, el("label", { class: "f", for: "entry_" + k }, labelMap[k] || k), F[k])),
       langChoices.length > 1 ? el("div", {}, el("label", { class: "f", for: "exam_language" }, "Exam language"), langSelect) : null,
       msg, needReg,
@@ -445,13 +447,16 @@ function beginExam(d) {
     bonus: 0, shield: !!d.shield, shotLimit: d.screenshot_limit || 0, reason: "",
     shots: 0, picking: false, lastShot: 0, language: d.language || "en",
     languages: Array.isArray(d.languages) ? d.languages : [{ code: "en", label: "English" }],
+    negativeMarks: Math.max(0, Number(d.negative_marks) || 0),
     endTs: timed ? Date.now() + Math.max(0, d.duration_min * 60000 - (Number(d.server_now) - Number(d.started_at))) : null,
     title: d.title, totalMarks: d.total_marks || 0
   };
   window.onbeforeunload = e => { e.preventDefault(); e.returnValue = ""; };
   const timer = el("div", { class: "timer", "aria-hidden": "true" }, timed ? "--:--" : "");
   const prog = el("div", { class: "prog" });
-  const info = el("div", {}, el("div", { class: "t" }, d.title), prog);
+  const info = el("div", {}, el("div", { class: "t" }, d.title),
+    session.negativeMarks > 0 ? el("div", { class: "muted" }, "−" + session.negativeMarks + " marks per wrong MCQ · no penalty for blank answers") : null,
+    prog);
   const langButtons = {};
   let languageToggle = null;
   const switchLanguage = async next => {
@@ -916,10 +921,12 @@ function showResult(d) {
       el("div", { class: "grade" + (r.grade === "Fail" ? " f" : "") }, r.grade),
       el("p", { class: "big" }, r.final_score + " / " + r.total_marks + " marks"),
       el("p", { class: "muted" }, r.percent + "%" + (r.bonus > 0 ? "  (includes +" + r.bonus + " certificate bonus points)" : "")),
+      r.negative_marks_deducted > 0 ? el("p", { class: "muted" }, "MCQ net: " + r.mcq_score + " / " + r.mcq_total + " · Wrong answers: " + r.mcq_wrong_count + " · Penalty: −" + r.negative_marks_deducted) : null,
       r.rank === "Failed" ? el("p", { class: "failed-rank" }, "Rank: Failed") : (r.rank ? el("p", {}, badgeEl(r.badge), "  Rank " + r.rank) : null)));
   } else {
     parts.push(el("section", { class: "card" },
       r.status === "pending review" ? el("p", { class: "big" }, "Multiple choice marks so far: " + r.mcq_score + (r.mcq_total ? " / " + r.mcq_total : "")) : null,
+      r.negative_marks_deducted > 0 ? el("p", { class: "muted" }, "Wrong answers: " + r.mcq_wrong_count + " · Negative marks deducted: −" + r.negative_marks_deducted) : null,
       el("p", {}, r.message)));
   }
   if (d.already && d.max_attempts) parts.push(el("p", {}, "You have used all " + d.attempts_used + " of your " + d.max_attempts + (d.max_attempts === 1 ? " attempt." : " attempts.")));
