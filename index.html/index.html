@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#14213d;--muted:#566079;--bg:#f2f5fa;--card:#fff;--line:#d5dbe8;--accent:#0f6b63;--accent-d:var(--accent);--tint:color-mix(in srgb,var(--accent) 12%,#fff);--pageink:#14213d;--onaccent:#fff;--warn:#b42318;--warn-bg:#fdecea;--ok:#157347;color-scheme:light}
 *{box-sizing:border-box}
@@ -100,16 +101,48 @@ input[type=range]{width:100%;accent-color:var(--accent)}select{font:inherit;padd
 .modalbox h2{font-size:1.4rem;margin-bottom:10px}
 @media (max-width:520px){h1{font-size:1.6rem}.timer{font-size:1.6rem}}
 .exam-toolbar-controls{display:flex;align-items:center;gap:14px}.exam-back-button{padding:5px 10px;font-size:.88rem;border-color:#9fb3c8;color:#fff;white-space:nowrap}.exam-language-label{display:flex;align-items:center;gap:7px;font-size:.92rem;font-weight:700;white-space:nowrap}.exam-language-select{max-width:150px;padding:5px 8px;border:1px solid #aab4c8;border-radius:7px;background:#fff;color:#14213d;font:inherit;font-size:.9rem}.bar .in{min-height:42px}@media(max-width:520px){.exam-toolbar-controls{gap:6px}.exam-back-button{font-size:.74rem;padding:4px 7px}.exam-language-label{font-size:.8rem}.exam-language-select{max-width:112px}.timer{font-size:1.4rem}}
+
+/* Fast, low-motion bilingual layout and feedback */
+main{position:relative;z-index:2}
+.exam-watermark{position:fixed;inset:58px 0 0;z-index:3;display:none;pointer-events:none;background-repeat:no-repeat;background-position:center center;background-size:min(58vw,620px);opacity:.075}
+.language-toggle{display:flex;align-items:center;gap:5px;padding:3px;border:1px solid rgba(255,255,255,.32);border-radius:9px;background:rgba(255,255,255,.08)}
+.language-toggle-btn{padding:4px 9px;border:1px solid transparent;border-radius:7px;background:transparent;color:#fff;font-size:.86rem;white-space:nowrap}
+.language-toggle-btn.active{background:#fff;color:#14213d;border-color:#fff}.language-divider{color:rgba(255,255,255,.72);font-weight:700;padding:0 1px;user-select:none}
+.dual-question-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+.question-language-pane{min-width:0;padding:12px;border:1.5px solid var(--line);border-radius:9px;background:rgba(255,255,255,.94)}
+.question-language-pane.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
+.question-language-heading{font-size:.86rem;font-weight:700;color:var(--muted);margin-bottom:8px}
+.question-language-pane.active .question-language-heading{color:var(--accent)}
+.question-language-text{font-weight:700;margin-bottom:8px;white-space:pre-wrap}
+.question-language-pane .opt{font-size:.95rem;padding:7px 9px}
+.question-language-pane .opt.static{cursor:default;background:#f8fafc}
+.question-language-pane textarea{min-height:140px}
+.question-language-pane .hintbox{white-space:pre-wrap;background:var(--tint);padding:8px;border-radius:7px}
+.failed-rank{font-weight:700;color:var(--warn)}
+.modal{animation:zionFade .16s ease-out}.modalbox{animation:zionPop .18s ease-out}
+.q{animation:zionFade .18s ease-out}.card.leaderboard-card{animation:zionFade .22s ease-out}
+button{transition:filter .12s ease,transform .12s ease}
+button:hover:not(:disabled){transform:translateY(-1px)}
+@keyframes zionFade{from{opacity:0}to{opacity:1}}
+@keyframes zionPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+@media(max-width:650px){.dual-question-grid{grid-template-columns:1fr}.exam-toolbar-controls{flex-wrap:wrap;justify-content:flex-end}.language-toggle-btn{font-size:.78rem;padding:4px 7px}.exam-watermark{background-size:78vw}}
+.dual-question-grid.single-language-view{grid-template-columns:minmax(0,1fr)}
+.question-language-pane[lang="te"],.question-language-pane[lang="te"] *{font-family:"Noto Sans Telugu","Nirmala UI","Gautami","Mallanna",sans-serif;line-height:1.65}
+[lang="te"], [lang="te"] *{font-family:"Noto Sans Telugu","Nirmala UI","Gautami","Mallanna","Potti Sreeramulu",sans-serif;line-height:1.65}
+.question-language-pane[lang="te"] .question-language-heading{font-size:.9rem}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
 </style>
 </head>
 <body>
 <div id="bg"></div>
+<div id="examWatermark" class="exam-watermark" aria-hidden="true"></div>
 <div id="bar" class="bar" hidden></div>
 <main id="app"></main>
 
 <script>
 // 1) Paste your Apps Script Web App URL (ends with /exec) between the quotes:
-const API_URL = "https://script.google.com/macros/s/AKfycbyrOfcgWITk5DpU0XcaTus-ShOfPvL9H3dswAa2y1DeM2F9vbOfxWkVBpp02QcithPPwg/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzGHk7npi2ZBIXN85PaPHeLbwgtPls4MOZ9CDSm-u8vv7r7Z5_e0B7a1S0YJ6k04Kc3gQ/exec";
 
 const app = document.getElementById("app");
 const bar = document.getElementById("bar");
@@ -189,11 +222,27 @@ function popup(title, text, label, cb) {
     el("div", { class: "modalbox" }, el("h2", {}, title), el("p", {}, text), ok));
   document.body.append(ov); ok.focus();
 }
+function confirmPopup(title, message, confirmLabel, cancelLabel, onConfirm, onCancel) {
+  const overlay = el("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title });
+  const cancel = el("button", { class: "ghost", onclick: () => { overlay.remove(); if (onCancel) onCancel(); } }, cancelLabel || "Cancel");
+  const confirm = el("button", { onclick: () => { overlay.remove(); if (onConfirm) onConfirm(); } }, confirmLabel || "Continue");
+  overlay.append(el("div", { class: "modalbox" }, el("h2", {}, title), el("p", {}, message), el("div", { class: "btns", style: "justify-content:center;margin-top:14px" }, cancel, confirm)));
+  document.body.append(overlay); confirm.focus();
+}
+function setExamWatermark(url) {
+  const node = document.getElementById("examWatermark");
+  if (!node) return;
+  const valid = /^https:\/\//i.test(String(url || ""));
+  node.style.backgroundImage = valid ? "url(" + JSON.stringify(url) + ")" : "none";
+  node.style.display = valid ? "block" : "none";
+}
+function clearExamWatermark() { setExamWatermark(""); }
+
 function badgeEl(b) { return b ? el("span", { class: "badge " + b }, b === "gold" ? "Gold badge" : "Silver badge") : null; }
 
 // ---------- exam list ----------
 async function showList() {
-  stopTimer(); bar.hidden = true; session = null; window.onbeforeunload = null; disarmShield(); applyTheme(S.theme);
+  stopTimer(); bar.hidden = true; session = null; window.onbeforeunload = null; disarmShield(); clearExamWatermark(); applyTheme(S.theme);
   const head = () => {
     const pos = (S.avatar || {}).position || "after_title", av = avatarsEl(S.avatars, S.avatar), title = el("h1", {}, S.title);
     const left = pos === "before_title" ? [av, title] : [title, pos === "after_title" ? av : null];
@@ -305,16 +354,11 @@ function showStudentRegistration() {
   let registered = false;
   const currentEmail = () => email.value.trim().toLowerCase();
   const invalidateVerification = () => {
-    verifiedEmail = "";
-    otpRequestedEmail = "";
-    verify.disabled = true;
-    create.disabled = true;
-    ok.hidden = true;
+    verifiedEmail = ""; otpRequestedEmail = "";
+    verify.disabled = true; create.disabled = true; ok.hidden = true;
     msg.className = "msg";
     msg.textContent = "Email address changed. Request and verify a new OTP for this address.";
   };
-  // OTP belongs to the email address only. Editing name or phone must NOT
-  // silently revoke a successful email verification and disable the submit button.
   email.addEventListener("input", () => {
     if (verifiedEmail && currentEmail() !== verifiedEmail) invalidateVerification();
     else if (otpRequestedEmail && currentEmail() !== otpRequestedEmail) invalidateVerification();
@@ -325,7 +369,8 @@ function showStudentRegistration() {
     try {
       const requestedEmail = currentEmail();
       if (!requestedEmail) throw new Error("Enter your email address first");
-      const d = await api({ action: "send_otp", email: requestedEmail });
+      if (!name.value.trim()) throw new Error("Enter your full name before requesting an OTP");
+      const d = await api({ action: "send_otp", email: requestedEmail, name: name.value.trim() });
       if (!d.ok) throw new Error(d.error);
       if (currentEmail() !== requestedEmail) throw new Error("The email address changed. Request a new OTP for the current address.");
       otpRequestedEmail = requestedEmail;
@@ -333,11 +378,10 @@ function showStudentRegistration() {
     } catch (e) {
       msg.className = "msg";
       const t = e.message || "Could not send the email code.";
-      msg.textContent = /MailApp\.sendEmail|script\.send_mail|permission to call MailApp/i.test(t)
-        ? "Email permission is not authorized. In Apps Script, run authorizeAndTest(), approve the Mail permission, then deploy a New version with Execute as: Me."
+      msg.textContent = /GmailApp\.sendEmail|mail\.google\.com|permission to call GmailApp/i.test(t)
+        ? "Gmail permission is not authorized. In Apps Script, run authorizeAndTest(), approve Gmail access, then deploy a New version with Execute as: Me."
         : t;
-    }
-    finally { send.disabled = false; }
+    } finally { send.disabled = false; }
   });
   verify.addEventListener("click", async () => {
     msg.className = "msg"; msg.textContent = ""; verify.disabled = true; create.disabled = true;
@@ -347,28 +391,39 @@ function showStudentRegistration() {
       const d = await api({ action: "verify_otp", email: verifyingEmail, code: code.value.trim() });
       if (!d.ok) throw new Error(d.error);
       if (currentEmail() !== verifyingEmail) throw new Error("The email address changed. Please verify the current address again.");
-      verifiedEmail = verifyingEmail;
-      create.disabled = false;
-      create.removeAttribute("disabled");
+      verifiedEmail = verifyingEmail; create.disabled = false;
       msg.className = "okmsg"; msg.textContent = d.message;
     } catch (e) { msg.className = "msg"; msg.textContent = e.message; verify.disabled = false; create.disabled = true; }
   });
-  create.addEventListener("click", async () => {
-    msg.className = "msg"; msg.textContent = ""; create.disabled = true;
+
+  const completeRegistration = async confirmSecond => {
+    create.disabled = true; msg.className = "msg"; msg.textContent = "";
     try {
       if (!verifiedEmail || currentEmail() !== verifiedEmail) throw new Error("Verify your current email address first");
       if (registered) throw new Error("Registration is already complete. Use your existing Student ID.");
-      const d = await api({ action: "register_student", name: name.value.trim(), email: verifiedEmail, phone: phone.value.trim() });
+      const d = await api({ action: "register_student", name: name.value.trim(), email: verifiedEmail, phone: phone.value.trim(), confirm_second: !!confirmSecond });
+      if (d.code === "CONFIRM_SECOND_ACCOUNT") {
+        confirmPopup("Create a second student account?", d.message + " The same email can have at most two accounts. A third account will be blocked.", "Create second account", "Cancel",
+          () => completeRegistration(true), () => { create.disabled = false; });
+        return;
+      }
       if (!d.ok) throw new Error(d.error);
       registered = true;
-      ok.hidden = false; ok.replaceChildren("Registration completed. Save your unique Student ID:", el("div", { class: "rollbox" }, el("small", {}, "Your Student ID"), el("b", {}, d.student_id)));
-      msg.className = "okmsg"; msg.textContent = "You are registered once. Use this Student ID for all exams.";
+      ok.hidden = false;
+      ok.replaceChildren("Registration completed. Save your unique Student ID:", el("div", { class: "rollbox" }, el("small", {}, "Your Student ID"), el("b", {}, d.student_id)));
+      msg.className = "okmsg";
+      msg.textContent = d.existing ? "This account was already registered. Use this Student ID for exams." : "You are registered. Use this Student ID for all exams.";
       create.disabled = true;
-    } catch (e) { msg.className = "msg"; msg.textContent = e.message; create.disabled = !verifiedEmail || currentEmail() !== verifiedEmail; }
-  });
+      popup("Welcome to " + (S.title || "Zion Exams"), (d.existing ? "Your existing account is ready. " : "Your first-time registration is complete. ") + "Your Student ID is " + d.student_id + ". Keep it safe; you will use it for every exam.", "Continue");
+    } catch (e) {
+      msg.className = "msg"; msg.textContent = e.message || "Could not create the student ID.";
+      create.disabled = !verifiedEmail || currentEmail() !== verifiedEmail;
+    }
+  };
+  create.addEventListener("click", () => completeRegistration(false));
   render(el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams")),
     el("h1", {}, "One-time student registration"),
-    el("p", { class: "muted" }, "Register once. Your unique Student ID will work for every exam on this site."),
+    el("p", { class: "muted" }, "Register once. Your unique Student ID will work for every exam on this site. One email may be used for up to two distinct student accounts."),
     el("section", { class: "card" },
       el("label", { class: "f", for: "reg_name" }, "Full name"), name,
       el("label", { class: "f", for: "reg_email" }, "Email address"), email,
@@ -378,6 +433,7 @@ function showStudentRegistration() {
       el("label", { class: "f", for: "reg_phone" }, "Phone number"), phone,
       msg, ok, el("p", {}, create)));
 }
+
 
 // ---------- taking the exam ----------
 function beginExam(d) {
@@ -396,36 +452,57 @@ function beginExam(d) {
   const timer = el("div", { class: "timer", "aria-hidden": "true" }, timed ? "--:--" : "");
   const prog = el("div", { class: "prog" });
   const info = el("div", {}, el("div", { class: "t" }, d.title), prog);
-  let languageSelect = null;
+  const langButtons = {};
+  let languageToggle = null;
+  const switchLanguage = async next => {
+    if (!session || session.finished || next === session.language) return;
+    Object.keys(langButtons).forEach(code => { langButtons[code].disabled = true; });
+    const previousLanguage = session.language;
+    const savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    const visibleQuestion = Array.from(app.querySelectorAll('.q')).find(node => node.getBoundingClientRect().bottom > 0);
+    const visibleQuestionId = visibleQuestion ? visibleQuestion.id : '';
+    try {
+      const changed = await api({ action: "switch_language", attempt_id: session.id, student_id: session.studentId, language: next });
+      if (!changed.ok) throw new Error(changed.error || "Could not change language");
+      // All translations are already in session.qs. Keep that array and the
+      // answer map keyed by q_id; only change which language can be answered.
+      session.language = changed.language || next;
+      Object.keys(langButtons).forEach(code => langButtons[code].classList.toggle("active", code === session.language));
+      session.view = makeExamView();
+      app.replaceChildren(...session.view);
+      updateProgress();
+      requestAnimationFrame(() => {
+        if (visibleQuestionId) {
+          const anchor = document.getElementById(visibleQuestionId);
+          if (anchor) anchor.scrollIntoView({ block: "start", behavior: "auto" });
+          else window.scrollTo(0, savedScrollY);
+        } else window.scrollTo(0, savedScrollY);
+      });
+    } catch (e) {
+      session.language = previousLanguage;
+      Object.keys(langButtons).forEach(code => langButtons[code].classList.toggle("active", code === session.language));
+      if (session.submitMsg) session.submitMsg.textContent = e.message || "Could not change language.";
+    } finally { Object.keys(langButtons).forEach(code => { langButtons[code].disabled = false; }); }
+  };
   if (session.languages.length > 1) {
-    languageSelect = el("select", { class: "exam-language-select", "aria-label": "Switch exam language" },
-      session.languages.map(v => el("option", { value: v.code, selected: v.code === session.language }, v.label)));
-    languageSelect.addEventListener("change", async () => {
-      if (!session || session.finished) return;
-      const previous = session.language, next = languageSelect.value;
-      if (next === previous) return;
-      languageSelect.disabled = true;
-      try {
-        const changed = await api({ action: "switch_language", attempt_id: session.id, student_id: session.studentId, language: next });
-        if (!changed.ok) throw new Error(changed.error || "Could not change language");
-        session.language = changed.language;
-        session.qs = changed.questions || [];
-        session.view = makeExamView();
-        app.replaceChildren(...session.view); // keep the current scroll position
-        updateProgress();
-      } catch (e) {
-        languageSelect.value = previous;
-        if (session.submitMsg) session.submitMsg.textContent = e.message || "Could not change language.";
-      } finally { if (languageSelect) languageSelect.disabled = false; }
+    const toggleItems = [];
+    session.languages.forEach((v, i) => {
+      if (i) toggleItems.push(el("span", { class: "language-divider", "aria-hidden": "true" }, "|"));
+      const label = v.code === "te" ? "తెలుగు" : (v.code === "en" ? "English" : v.label);
+      const btn = el("button", { type: "button", class: "language-toggle-btn" + (v.code === session.language ? " active" : ""), onclick: () => switchLanguage(v.code) }, label);
+      langButtons[v.code] = btn;
+      toggleItems.push(btn);
     });
+    languageToggle = el("div", { class: "language-toggle", role: "group", "aria-label": "Switch exam language" }, toggleItems);
   }
   const backButton = el("button", { class: "ghost exam-back-button", onclick: confirmBackFromExam }, "Back to exams");
   const controls = el("div", { class: "exam-toolbar-controls" },
     backButton,
-    languageSelect ? el("label", { class: "exam-language-label" }, "Language ", languageSelect) : null,
+    languageToggle,
     timer);
   bar.replaceChildren(el("div", { class: "in" }, info, controls));
   bar.hidden = false;
+  session.langButtons = langButtons;
   session.progressEl = prog;
   session.submitMsg = el("div", { class: "msg", role: "alert", id: "submitmsg" });
   session.bonusNode = d.bonus_points > 0 ? bonusCard(d) : null;
@@ -451,6 +528,7 @@ function beginExam(d) {
   session.view = makeExamView();
   render(...session.view);
   if (d.shield) armShield(d);
+  setExamWatermark(d.watermark_image_url || "");
   updateProgress(); session.timerEl = timer;
   if (timed) {
     tick();
@@ -508,24 +586,51 @@ function bonusCard(d) {
   return card;
 }
 
-function questionCard(q, i, update) {
-  const saved = session.answers[q.q_id] || "";
-  let body;
-  if (q.type === "mcq") {
-    body = q.options.map(o => el("label", { class: "opt" },
-      el("input", { type: "radio", name: "q_" + q.q_id, value: o.key, checked: saved === o.key, onchange: () => { session.answers[q.q_id] = o.key; clearMissing(q); update(); } }),
-      el("span", {}, o.key + ". " + o.text)));
-  } else {
-    const answer = el("textarea", { "aria-label": "Your answer", placeholder: "Write your answer here", oninput: e => { session.answers[q.q_id] = e.target.value; clearMissing(q); update(); } });
-    answer.value = saved;
-    body = [answer, el("p", { class: "hint" }, "Written answer. Your teacher will grade this one.")];
+function questionLanguagePane(q, index, language, active, update) {
+  const translated = q.translations && q.translations[language.code];
+  const pane = el("div", { class: "question-language-pane" + (active ? " active" : ""), lang: language.code, dir: "auto" });
+  pane.append(el("div", { class: "question-language-heading" }, language.label + (active ? " · Answer here" : " · View only")));
+  if (!translated) {
+    pane.append(el("p", { class: "muted" }, "Translation not entered for this question yet."));
+    return pane;
   }
-  const hintBox = q.hint ? el("p", { class: "hintbox", hidden: true }, q.hint) : null;
-  const hintButton = q.hint ? el("button", { class: "ghost", onclick: e => { hintBox.hidden = !hintBox.hidden; e.currentTarget.textContent = hintBox.hidden ? "Show hint" : "Hide hint"; } }, "Show hint") : null;
+  pane.append(el("div", { class: "question-language-text", lang: language.code, dir: "auto" }, translated.question));
+  const saved = session.answers[q.q_id] || "";
+  if (q.type === "mcq") {
+    (translated.options || []).forEach(o => {
+      if (active) {
+        pane.append(el("label", { class: "opt" },
+          el("input", { type: "radio", name: "q_" + q.q_id, value: o.key, checked: saved === o.key,
+            onchange: () => { session.answers[q.q_id] = o.key; clearMissing(q); update(); } }),
+          el("span", { lang: language.code, dir: "auto" }, o.key + ". " + o.text)));
+      } else {
+        pane.append(el("div", { class: "opt static" }, el("span", { lang: language.code, dir: "auto" }, o.key + ". " + o.text)));
+      }
+    });
+  } else if (active) {
+    const answer = el("textarea", { "aria-label": "Your answer in " + language.label, placeholder: "Write your answer here", oninput: e => { session.answers[q.q_id] = e.target.value; clearMissing(q); update(); } });
+    answer.value = saved;
+    pane.append(answer, el("p", { class: "hint" }, "Your written answer is shared when you switch languages."));
+  } else {
+    pane.append(el("p", { class: "muted" }, saved ? "Your answer has been entered in the active language pane." : "Switch to this language to enter your answer."));
+  }
+  if (translated.hint) {
+    const hintBox = el("p", { class: "hintbox", hidden: true }, translated.hint);
+    const hintButton = el("button", { class: "ghost", onclick: e => { hintBox.hidden = !hintBox.hidden; e.currentTarget.textContent = hintBox.hidden ? "Show hint" : "Hide hint"; } }, "Show hint");
+    pane.append(hintButton, hintBox);
+  }
+  return pane;
+}
+
+function questionCard(q, i, update) {
+  const langs = (session.languages || []).slice(0, 2);
+  const current = langs.find(l => l.code === session.language) || langs[0] || { code: session.language || "en", label: session.language === "te" ? "తెలుగు" : "English" };
+  const body = el("div", { class: "dual-question-grid single-language-view" }, questionLanguagePane(q, i, current, true, update));
   return el("section", { class: "card q" + (q.type === "mcq" ? "" : " para"), id: "card_" + q.q_id },
     el("div", { class: "qh" }, el("span", {}, "Question " + (i + 1) + (q.mandatory ? " (required)" : " (optional)")), el("span", {}, q.marks + (q.marks === 1 ? " mark" : " marks"))),
-    el("fieldset", {}, el("legend", {}, q.question), hintButton, hintBox, body));
+    body);
 }
+
 
 function clearMissing(q) { const c = document.getElementById("card_" + q.q_id); if (c) c.classList.remove("missing"); }
 
@@ -533,12 +638,15 @@ function reviewAnswers() {
   let missing = 0, done = 0;
   const cards = session.qs.map((q, i) => {
     const a = (session.answers[q.q_id] || "").trim();
-    const o = q.type === "mcq" ? q.options.find(o => o.key === a) : null;
+    const translated = q.translations && q.translations[session.language];
+    const questionText = translated ? translated.question : q.question;
+    const options = translated && Array.isArray(translated.options) ? translated.options : q.options;
+    const o = q.type === "mcq" ? options.find(o => o.key === a) : null;
     const shown = q.type === "mcq" ? (o ? o.key + ". " + o.text : "") : a;
     if (shown) done++; else if (q.mandatory) missing++;
-    return el("section", { class: "card" },
+    return el("section", { class: "card", lang: session.language || "en", dir: "auto" },
       el("div", { class: "qh" }, el("span", {}, "Question " + (i + 1) + (q.mandatory ? " (required)" : " (optional)")), el("span", {}, q.marks + (q.marks === 1 ? " mark" : " marks"))),
-      el("strong", {}, q.question),
+      el("strong", {}, questionText),
       shown ? el("p", { class: "ans" }, shown) : el("p", { class: q.mandatory ? "msg" : "muted" }, q.mandatory ? "Not answered. This question is required." : "Not answered"));
   });
   const msg = el("div", { class: "msg", role: "alert", id: "submitmsg" });
@@ -728,7 +836,7 @@ async function submitExam(auto, reason) {
     const forced = !!session.force || submitReason === "time_limit" || submitReason === "manual_back";
     const d = await api({ action: "submit", attempt_id: session.id, student_id: session.studentId, answers: session.answers || {}, violations: session.viol || 0, shots: session.shots || 0, force: forced, reason: submitReason });
     if (d.ok) {
-      session.finished = true; stopTimer(); window.onbeforeunload = null; bar.hidden = true; disarmShield();
+      session.finished = true; stopTimer(); window.onbeforeunload = null; bar.hidden = true; disarmShield(); clearExamWatermark();
       showResult(d);
       let t = "Your exam has been submitted successfully.";
       if (submitReason === "screenshots") t = "The configured screen-interruption signal limit was reached, so your exam was submitted automatically.";
@@ -808,7 +916,7 @@ function showResult(d) {
       el("div", { class: "grade" + (r.grade === "Fail" ? " f" : "") }, r.grade),
       el("p", { class: "big" }, r.final_score + " / " + r.total_marks + " marks"),
       el("p", { class: "muted" }, r.percent + "%" + (r.bonus > 0 ? "  (includes +" + r.bonus + " certificate bonus points)" : "")),
-      r.badge ? el("p", {}, badgeEl(r.badge), "  Rank " + r.rank) : null));
+      r.rank === "Failed" ? el("p", { class: "failed-rank" }, "Rank: Failed") : (r.rank ? el("p", {}, badgeEl(r.badge), "  Rank " + r.rank) : null)));
   } else {
     parts.push(el("section", { class: "card" },
       r.status === "pending review" ? el("p", { class: "big" }, "Multiple choice marks so far: " + r.mcq_score + (r.mcq_total ? " / " + r.mcq_total : "")) : null,
@@ -825,21 +933,26 @@ function showResult(d) {
 function leaderboardCard(lb, title) {
   if (!lb) return null;
   const head = el("h2", {}, title || "Leaderboard");
-  if (!lb.entries.length) return el("section", { class: "card" }, head, el("p", { class: "muted" }, "No graded results yet."));
+  if (!lb.entries.length) return el("section", { class: "card leaderboard-card" }, head, el("p", { class: "muted" }, "No graded results yet."));
   const rows = [];
-  lb.entries.forEach((e, i) => {
-    if (i === 10 && e.rank > 10) rows.push(el("tr", {}, el("td", { colspan: "4", class: "muted" }, "…")));
+  lb.entries.forEach(e => {
+    const rankCell = e.rank === "Failed"
+      ? el("span", { class: "failed-rank" }, "Failed")
+      : (e.badge ? el("span", { class: "medal " + e.badge, title: e.badge === "gold" ? "Gold badge" : "Silver badge" }, String(e.rank)) : String(e.rank));
     rows.push(el("tr", { class: e.mine ? "me" : "" },
-      el("td", {}, e.badge ? el("span", { class: "medal " + e.badge, title: e.badge === "gold" ? "Gold badge" : "Silver badge" }, String(e.rank)) : String(e.rank)),
+      el("td", {}, rankCell),
       el("td", {}, e.name + (e.mine ? " (you)" : "")),
       el("td", {}, e.final_score + " / " + e.total_marks), el("td", {}, e.percent + "%")));
   });
-  const note = lb.my_rank ? "You are ranked " + lb.my_rank + " of " + lb.participants + "." : lb.participants + " graded results so far.";
-  return el("section", { class: "card" }, head, el("p", { class: "muted" }, note),
+  let note = lb.passed_count + " passed students ranked" + (lb.failed_count ? "; " + lb.failed_count + " failed students shown without numeric ranks." : ".");
+  if (lb.my_rank === "Failed") note = "Your result is Failed. Only passed students receive a numeric rank. " + note;
+  else if (lb.my_rank) note = "You are ranked " + lb.my_rank + " among passed students. " + note;
+  return el("section", { class: "card leaderboard-card" }, head, el("p", { class: "muted" }, note),
     el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, el("th", {}, "Rank"), el("th", {}, "Name"), el("th", {}, "Marks"), el("th", {}, "Percent"))),
       el("tbody", {}, rows))));
 }
+
 
 async function showLeaderboard(x) {
   const back = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
@@ -864,7 +977,7 @@ function showAdmin() {
     try { const d = await api({ action: "admin_check", key: key.value }); if (!d.ok) throw new Error(d.error); adminEditor(key.value, d.settings, d.slots || []); }
     catch (e) { msg.textContent = e.message; go.disabled = false; }
   });
-  render(el("h1", {}, "Admin"), el("p", {}, "Enter the admin passcode from the Settings tab of your sheet. Language and question options are configured in the spreadsheet: Exams!Z contains comma-separated language codes (en,te,hi); Questions!L stores hints and Questions!M stores each question language. Exams!K supports repeated dropdown selection for multiple categories; Exams!T accepts comma-separated start fields. Add one translated row per language using the same question ID."),
+  render(el("h1", {}, "Admin"), el("p", {}, "Enter the admin passcode from the Settings tab of your sheet. Exam languages are selected in Exams!Z (choose up to two); watermark image URLs go in Exams!AA. Questions use the named columns Question_EN, OptionA_EN through OptionD_EN and Question_TE, OptionA_TE through OptionD_TE, plus one shared Correct_Answer column. Keep one row per question and the same q_id. Telugu switching is enabled only when every question has Telugu text and options."),
     el("section", { class: "card" }, el("label", { class: "f", for: "akey" }, "Passcode"), key, msg, el("p", {}, go)),
     el("p", {}, el("button", { class: "ghost", onclick: () => { location.hash = ""; } }, "Back to exams")));
 }
