@@ -1,27 +1,35 @@
 # Zion Exams GitHub Pages and Android setup
 
-## Publish website
-The original frontend is retained at index.html/index.html. This branch adds a clean publishing copy in docs/.
-1. Open repository Settings > Pages.
-2. Choose Deploy from a branch.
-3. Choose branch feat/mobile-pwa-android-security-audit and folder /docs for preview.
-4. Save and wait for Pages deployment.
-5. Test the HTTPS Pages URL on a phone.
-6. After testing, merge this branch into main and set Pages to main /docs.
+## Preview the website
+The original frontend is retained at `index.html/index.html`; the publishing copy is `docs/index.html`.
 
-## Backend warning
-The repository does not contain Code.gs. The frontend's API URL currently points to the existing Apps Script deployment. All non-read-only actions now use POST. Confirm the deployed Apps Script doPost handler supports every action before using this build for live exams.
+1. Open repository Settings → Pages.
+2. Select **Deploy from a branch**.
+3. Select branch `feat/mobile-pwa-android-security-audit` and folder `/docs`.
+4. Save, wait for GitHub Pages to publish, then test the HTTPS site on phones.
+5. Do not switch production traffic until the separate Apps Script backend has been patched and end-to-end tested.
+
+After review, merge the pull request and change Pages to `main /docs` if that is the intended production branch.
+
+## Private Apps Script backend
+The repository deliberately does not contain `Code.gs`, `appsscript.json`, student data or signing secrets. Install the separately supplied private patch in the bound Apps Script project and redeploy it as a new Web App version. That backend patch:
+- Restricts GET to public read-only exam/leaderboard data; sensitive actions must use POST.
+- Calculates topper from official current Rank 1 results, rather than the legacy name in `Exams!AE`.
+- Provides a signed 30-day profile token after email OTP, stored locally on that device.
+- Adds a per-email OTP sending limit and a short homepage cache for periodic refresh.
+
+The website's API URL points to the existing Apps Script deployment. Verify that it is still the intended deployment URL after the owner deploys the updated version.
 
 ## Android APK
-The android-app folder contains a native WebView shell using FLAG_SECURE. The workflow builds a debug APK in GitHub Actions.
-1. Open Actions.
-2. Select Build Zion Exams Android APK.
-3. Click Run workflow on this branch.
-4. Download zion-exams-debug-apk after a successful run.
-5. Test on a physical Android device.
+The `android-app/` folder is a native WebView shell. The Actions workflow builds a debug APK when the PR branch changes.
+1. Open Actions → **Build Zion Exams Android APK**.
+2. Select the workflow run for this branch.
+3. Download the `zion-exams-debug-apk` artifact after success.
+4. Install and test it on actual Android devices, including devices with display cut-outs and Android 15+ edge-to-edge behavior.
 
-## Production signing
-This initial workflow intentionally does not create a production-signed APK. A private keystore and signing secrets must be configured before release. Never commit the keystore or passwords.
+The APK build is a debug build, not a production-signed release. A private keystore and Actions secrets must be configured separately for release signing. Never commit the keystore or passwords.
 
-## Security
-GitHub Pages is public hosting. Never put passwords, OTPs, admin secrets, or student records in HTML/JS. Browser localStorage is not authentication. User-Agent values are spoofable. Do not queue exam submissions for offline replay. Validate student ownership and attempt tokens in Apps Script.
+## Security limits
+GitHub Pages is public static hosting. Never put admin keys, OTPs, signing keys or private student data in HTML/JS or public GitHub files. Browser storage is not an HttpOnly credential store; a saved profile token is a bearer token and can be stolen from a compromised browser/device. The private Apps Script patch limits its lifetime to 30 days, and rotating the Script Property `ZION_PROFILE_SESSION_SECRET` invalidates existing profile tokens.
+
+A public Apps Script endpoint with Google Sheets is not a hardened high-concurrency exam platform. The patch adds safeguards but cannot guarantee protection against all attacks, account compromise, malicious extensions, rooted devices, insider access or denial-of-service. Use a strong unique admin passcode, enable 2-step verification on the Google owner account, limit editor access, keep private backups and test with dedicated test students before real exams. Browser screenshot signals cannot prove a screenshot was captured; Android `FLAG_SECURE` blocks ordinary captures only within the native app window.
