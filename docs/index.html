@@ -769,7 +769,7 @@ function showStudentRegistration() {
       }
       if (!d.ok) throw new Error(d.error);
       registered = true;
-      saveStudentIdentity_({ name: name.value.trim(), email: verifiedEmail, phone: phone.value.trim(), student_id: d.student_id || "" });
+      saveStudentIdentity_({ name: name.value.trim(), email: verifiedEmail, phone: phone.value.trim(), student_id: d.student_id || "", profile_token: d.profile_token || "" });
       ok.hidden = false;
       ok.replaceChildren("Registration completed. Save your unique Student ID:", el("div", { class: "rollbox" }, el("small", {}, "Your Student ID"), el("b", {}, d.student_id)));
       msg.className = "okmsg";
@@ -1244,10 +1244,34 @@ async function submitExam(auto, reason) {
   }
 }
 
-// ---------- profile (email OTP required before personal results are returned) ----------
-function showProfile() {
+// ---------- profile: verify once, then silently restore a signed 30-day session ----------
+async function showProfile() {
   applyTheme(S.theme);
   const saved = getSavedIdentity_();
+  const back = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
+  if (saved.profile_token) {
+    render(back, el("h1", {}, "My profile"), el("section", { class: "card" }, el("span", { class: "inline-spinner" }), " Restoring your secure profile…"));
+    try {
+      const d = await api({ action: "profile", profile_token: saved.profile_token });
+      if (d.ok) {
+        saveStudentIdentity_(Object.assign({}, saved, { name:d.name, email:d.email, student_id:d.student_id, profile_token:d.profile_token || saved.profile_token }));
+        drawProfile(d);
+        return;
+      }
+      if (d.code === "PROFILE_SESSION_INVALID") saveStudentIdentity_(Object.assign({}, saved, { profile_token:"" }));
+      else {
+        render(back, el("h1", {}, "My profile"), el("div", { class: "msg", role: "alert" }, d.error || "Could not restore your profile."), el("p", {}, el("button", { onclick: showProfile }, "Retry")));
+        return;
+      }
+    } catch (e) {
+      render(back, el("h1", {}, "My profile"), el("div", { class: "msg", role: "alert" }, "Could not contact the profile server. Your saved sign-in has not been removed. " + (e.message || "")), el("p", {}, el("button", { onclick: showProfile }, "Retry")));
+      return;
+    }
+  }
+  showProfileOtp_(getSavedIdentity_());
+}
+function showProfileOtp_(saved) {
+  saved = saved || {};
   const name = el("input", { type: "text", id: "pn", autocomplete: "name", value: saved.name || "" });
   const email = el("input", { type: "email", id: "pe", autocomplete: "email", value: saved.email || "" });
   const phone = el("input", { type: "tel", id: "pp", autocomplete: "tel", inputmode: "tel", value: saved.phone || "" });
@@ -1276,22 +1300,22 @@ function showProfile() {
       if (!requestedEmail || requestedEmail !== emailValue()) throw new Error("Email changed. Request a new OTP.");
       const d = await api({ action: "verify_otp", email: requestedEmail, code: code.value.trim() });
       if (!d.ok) throw new Error(d.error || "OTP verification failed.");
-      verified = true; go.disabled = false; msg.className = "okmsg"; msg.textContent = "Email verified. Your profile can now be opened once.";
+      verified = true; go.disabled = false; msg.className = "okmsg"; msg.textContent = "Email verified. This device can stay signed in for 30 days.";
     } catch (e) { msg.className = "msg"; msg.textContent = e.message; verify.disabled = false; }
   });
   go.addEventListener("click", async () => {
     msg.textContent = ""; go.disabled = true;
     try {
       if (!verified || requestedEmail !== emailValue()) throw new Error("Verify a fresh email OTP first.");
-      const identity = { name: name.value.trim(), email: emailValue(), phone: phone.value.trim() };
+      const identity = { name:name.value.trim(), email:emailValue(), phone:phone.value.trim() };
       const d = await api(Object.assign({ action: "profile" }, identity));
       if (!d.ok) throw new Error(d.error || "Could not load profile.");
-      saveStudentIdentity_(Object.assign({}, identity, { student_id: d.student_id || saved.student_id || "" }));
-      verified = false; drawProfile(d);
+      saveStudentIdentity_(Object.assign({}, identity, { student_id:d.student_id || "", profile_token:d.profile_token || "" }));
+      drawProfile(d);
     } catch (e) { msg.className = "msg"; msg.textContent = e.message; go.disabled = !verified; }
   });
   render(el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams")), el("h1", {}, "My profile"),
-    el("p", {}, "For privacy, verify the email address linked to your student account before viewing results."),
+    el("p", {}, "Verify your email once. This device can then reopen your profile for 30 days without another OTP."),
     el("section", { class: "card profile-form" },
       el("label", { class: "f", for: "pn" }, "Full name"), name,
       el("label", { class: "f", for: "pe" }, "Email"), email,
@@ -1301,6 +1325,8 @@ function showProfile() {
       el("p", {}, verify), msg, el("p", {}, go)));
 }
 function drawProfile(d) {
+  if (d.student_id) saveStudentIdentity_(Object.assign({}, getSavedIdentity_(), { student_id:d.student_id, profile_token:d.profile_token || getSavedIdentity_().profile_token }));
+  (d.attempts || []).forEach(a => { if (a.exam_id) rememberCompletedExam_(a.exam_id); });
   const o = d.overall || {};
   const initials = String(d.name || "Student").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
   const stat = (v, l) => el("div", { class: "profile-stat" }, el("div", { class: "big" }, String(v)), el("div", { class: "muted" }, l));
@@ -1319,7 +1345,10 @@ function drawProfile(d) {
     ...d.streams.map(s => el("div", { style: "margin:15px 0" },
       el("div", { class: "row" }, el("strong", {}, s.category), el("span", { class: "muted" }, s.avg_percent + "% average · best " + s.best_percent + "%")),
       el("div", { class: "meter" }, el("i", { style: "width:" + Math.min(100, s.avg_percent) + "%" }))))) : null;
-  render(el("p", {}, el("button", { class: "ghost", onclick: showList }, "← Back to exams")),
+  const profileActions = el("div", { class: "btns" },
+    el("button", { class: "ghost", onclick: showList }, "← Back to exams"),
+    el("button", { class: "ghost", onclick: () => { const current = getSavedIdentity_(); saveStudentIdentity_(Object.assign({}, current, { profile_token:"" })); showList(); } }, "Sign out on this device"));
+  render(el("p", {}, profileActions),
     el("h1", {}, "My profile"),
     el("section", { class: "profile-hero" }, el("div", { class: "profile-avatar" }, initials || "ST"),
       el("div", {}, el("div", { class: "profile-name" }, d.name), el("div", { class: "profile-contact" }, d.email), el("div", { class: "profile-contact" }, "Student ID: " + (d.student_id || "—")))),
@@ -1332,6 +1361,8 @@ function drawProfile(d) {
 // ---------- result and leaderboard ----------
 function showResult(d) {
   const r = d.result || d;
+  const completedId = d.exam_id || (session && session.examId) || "";
+  if (completedId) rememberCompletedExam_(completedId);
   rememberCompletedExam_(d.exam_id || (session && session.examId) || "");
   const backTop = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
   const parts = [backTop, el("h1", {}, d.already ? "Your result" : "Exam submitted")];
