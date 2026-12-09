@@ -12,14 +12,12 @@
 <title>Zion exams</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#14213d;--muted:#566079;--bg:#f2f5fa;--card:#fff;--line:#d5dbe8;--accent:#0f6b63;--accent-d:var(--accent);--tint:color-mix(in srgb,var(--accent) 12%,#fff);--pageink:#14213d;--onaccent:#fff;--warn:#b42318;--warn-bg:#fdecea;--ok:#157347;color-scheme:light}
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--ink:#14213d;--muted:#566079;--bg:#f2f5fa;--card:#fff;--line:#d5dbe8;--accent:#0f6b63;--accent-d:var(--accent);--tint:color-mix(in srgb,var(--accent) 12%,#fff);--pageink:#14213d;--onaccent:#fff;--warn:#b42318;--warn-bg:#fdecea;--ok:#157347;color-scheme:light}
 *{box-sizing:border-box}
 html{scroll-padding-top:90px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:28px 18px 80px}
+main{max-width:760px;margin:0 auto;padding:calc(28px + var(--safe-top,0px)) 18px 80px}
 h1{font-size:2rem;line-height:1.2;margin:0 0 6px}
 h2{font-size:1.25rem;margin:0 0 4px}
 p{margin:0 0 10px}
@@ -140,11 +138,11 @@ button:hover:not(:disabled){transform:translateY(-1px)}
 
 
 /* Phone-first layout and controls */
-:root{--safe-bottom:env(safe-area-inset-bottom,0px)}
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{touch-action:pan-y; -webkit-tap-highlight-color:transparent}
 input,select,textarea,button{font-size:16px;max-width:100%;touch-action:manipulation}
-main{width:min(100%,760px);padding-left:clamp(12px,3vw,22px);padding-right:clamp(12px,3vw,22px);padding-bottom:calc(72px + var(--safe-bottom))}
+main{width:min(100%,760px);padding-top:calc(20px + var(--safe-top));padding-left:clamp(12px,3vw,22px);padding-right:clamp(12px,3vw,22px);padding-bottom:calc(72px + var(--safe-bottom))}
 .card{box-shadow:0 8px 24px rgba(18,32,56,.055);border-radius:16px}
 button{min-height:44px;border-radius:12px}
 select,input,textarea{min-height:46px;border-radius:12px}
@@ -215,7 +213,7 @@ button:active{transform:translateY(1px) scale(.975);filter:brightness(.92)}
 /* PWA safe area + no horizontal overflow on all phone widths */
 @media(max-width:650px){
   body{font-size:16px;line-height:1.48}
-  main{max-width:none;width:100%;padding:16px 12px calc(80px + var(--safe-bottom))}
+  main{max-width:none;width:100%;padding:calc(18px + var(--safe-top)) 12px calc(80px + var(--safe-bottom))}
   h1{font-size:1.52rem;line-height:1.18;margin-bottom:7px}
   h2{font-size:1.08rem;line-height:1.3}
   .row{align-items:flex-start;gap:9px}
@@ -322,14 +320,14 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 
 const app = document.getElementById("app");
 const bar = document.getElementById("bar");
-let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, submitting = false, cat = "All";
+let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, submitting = false, cat = "All", homeRefreshTimer = null;
 let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, avatars: [] };
 const STUDENT_IDENTITY_KEY = "zion_student_identity_v1";
 function getSavedIdentity_() {
   try { const v = JSON.parse(localStorage.getItem(STUDENT_IDENTITY_KEY) || "null"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
 }
 function saveStudentIdentity_(v) {
-  try { localStorage.setItem(STUDENT_IDENTITY_KEY, JSON.stringify({ name:String(v.name||""), email:String(v.email||"").toLowerCase(), phone:String(v.phone||""), student_id:String(v.student_id||"") })); } catch (e) {}
+  try { localStorage.setItem(STUDENT_IDENTITY_KEY, JSON.stringify({ name:String(v.name||""), email:String(v.email||"").toLowerCase(), phone:String(v.phone||""), student_id:String(v.student_id||""), profile_token:String(v.profile_token||"") })); } catch (e) {}
 }
 function completedExamIds_() {
   try { const a = JSON.parse(localStorage.getItem("zion_completed_exams_v2:" + (getSavedIdentity_().student_id || "guest")) || "[]"); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); }
@@ -433,7 +431,7 @@ function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); windo
 async function api(body) {
   if (API_URL.indexOf("PASTE_") === 0) throw new Error("Add your Apps Script Web App URL in index.html (API_URL), ending in /exec.");
   const q = encodeURIComponent(JSON.stringify(body));
-  const readOnlyActions = new Set(["leaderboard"]);
+  const readOnlyActions = new Set(["exams", "leaderboard"]);
    const sensitive = !readOnlyActions.has(String(body.action || ""));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
@@ -511,6 +509,7 @@ function badgeEl(b) { return b ? el("span", { class: "badge " + b }, b === "gold
 
 // ---------- exam list ----------
 async function showList() {
+  if (homeRefreshTimer) { clearInterval(homeRefreshTimer); homeRefreshTimer = null; }
   stopTimer(); bar.hidden = true; session = null; window.onbeforeunload = null; disarmShield(); clearExamWatermark(); applyTheme(S.theme);
   const head = () => {
     const pos = (S.avatar || {}).position || "after_title", av = avatarsEl(S.avatars, S.avatar), title = el("h1", {}, S.title);
@@ -524,7 +523,7 @@ async function showList() {
   };
   let cached = null, renderedSignature = "";
   try {
-    const raw = localStorage.getItem("zion_home_payload_v4");
+    const raw = localStorage.getItem("zion_home_payload_v5");
     if (raw) { const c = JSON.parse(raw); if (c && c.payload && Date.now() - c.savedAt < 86400000) cached = c.payload; }
   } catch (e) {}
   if (cached && cached.ok) {
@@ -538,7 +537,7 @@ async function showList() {
     const d = await api({ action: "exams" });
     if (!d.ok) throw new Error(d.error);
     const freshSignature = JSON.stringify(d);
-    try { localStorage.setItem("zion_home_payload_v4", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
+    try { localStorage.setItem("zion_home_payload_v5", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
     // Do not re-render the whole app if the server response is identical to the
     // cached first paint. This removes the visible double-load / second animation.
     if (freshSignature !== renderedSignature) {
@@ -549,6 +548,22 @@ async function showList() {
   } catch (e) {
     if (!cached) render(...head(), el("div", { class: "msg", role: "alert" }, "Could not load exams. " + e.message), el("p", {}, el("button", { onclick: showList }, "Try again")));
   }
+  let liveRefreshBusy = false;
+  homeRefreshTimer = setInterval(async () => {
+    if (document.visibilityState !== "visible" || !app.querySelector(".topper-card") || liveRefreshBusy) return;
+    liveRefreshBusy = true;
+    try {
+      const live = await api({ action: "exams" });
+      if (!live || !live.ok) return;
+      const signature = JSON.stringify(live);
+      if (signature === renderedSignature) return;
+      if (live.settings) { S = live.settings; document.title = S.title; applyTheme(S.theme); }
+      draw(live.exams || [], head);
+      renderedSignature = signature;
+      try { localStorage.setItem("zion_home_payload_v5", JSON.stringify({ savedAt: Date.now(), payload: live })); } catch (e) {}
+    } catch (e) { /* Keep last good cached view during brief network failures. */ }
+    finally { liveRefreshBusy = false; }
+  }, 15000);
 }
 function topRankerPanel(exams) {
   if (!exams.length) return null;
@@ -561,11 +576,10 @@ function topRankerPanel(exams) {
   const score = el("div", { class: "topper-score", "aria-live": "polite" });
   const update = x => {
     const t = x && x.top_ranker;
-    const chosen = t && t.name && !["yes","no","true","false","1","0"].includes(String(t.name).trim().toLowerCase());
-    name.textContent = chosen ? t.name : "No topper selected yet";
-    score.textContent = !chosen ? "Enter the candidate's exact name in this exam's Exams!AE cell (topper_name)."
-      : t.has_result ? (t.final_score + " / " + t.total_marks + " marks · " + t.percent + "%")
-      : "Name selected by administrator · matching result not found yet.";
+    name.textContent = t && t.name ? t.name : "No Rank 1 result yet";
+    score.textContent = t && t.name
+      ? (t.final_score + " / " + t.total_marks + " marks · " + t.percent + "% · Live leaderboard")
+      : "The current first-place student will appear here after a result is graded.";
   };
   update(initial);
   select.addEventListener("change", () => {
@@ -576,8 +590,7 @@ function topRankerPanel(exams) {
   return el("section", { class: "card topper-card" },
     el("div", { class: "topper-head" },
       el("div", { class: "topper-details" },
-        el("div", { class: "topper-kicker" }, "Exam topper · Rank 1"),
-        name, score),
+        el("div", { class: "topper-kicker" }, "Exam topper · Rank 1"), name, score),
       el("div", { class: "topper-crown", "aria-hidden": "true" }, "🏆")),
     el("label", { class: "topper-label" }, "Choose exam"), select);
 }
