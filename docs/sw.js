@@ -1,5 +1,67 @@
-const CACHE="zion-exams-shell-v1";
-const SHELL=["./","./index.html","./manifest.webmanifest","./icons/icon.svg"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("zion-exams-shell-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);if(r.method!=="GET"||u.origin!==self.location.origin)return;if(r.mode==="navigate"){e.respondWith(caches.match("./index.html").then(cached=>{const net=fetch(r).then(res=>{if(res.ok)caches.open(CACHE).then(c=>c.put("./index.html",res.clone()));return res;});return cached||net.catch(()=>new Response("Offline. Reconnect to continue.",{headers:{"Content-Type":"text/plain"}}));}));return;}e.respondWith(caches.match(r).then(cached=>cached||fetch(r).then(res=>{if(res.ok)caches.open(CACHE).then(c=>c.put(r,res.clone()));return res;})));});
+"use strict";
+const CACHE_NAME = "zion-exams-shell-v2";
+const SHELL = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icons/icon.svg"
+];
+
+self.addEventListener("install", event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(SHELL))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(key => key.startsWith("zion-exams-shell-") && key !== CACHE_NAME)
+          .map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+
+  // Never cache POSTs, cross-origin API calls, or non-GET requests.
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, { cache: "no-store" });
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
+        }
+        return response;
+      } catch (error) {
+        const cached = await caches.match("./index.html");
+        return cached || new Response("You are offline. Reconnect to continue.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      }
+    })());
+    return;
+  }
+
+  // Cache only same-origin app-shell assets; do not cache dynamic exam data.
+  if (url.pathname.includes("/macros/")) return;
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok && response.type === "basic") {
+      caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+    }
+    return response;
+  })());
+});
