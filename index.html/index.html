@@ -317,7 +317,7 @@ window.addEventListener("beforeinstallprompt", e => {
 });
 window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; });
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(reg => reg.update()).catch(() => {}));
 }
 
 const app = document.getElementById("app");
@@ -332,11 +332,11 @@ function saveStudentIdentity_(v) {
   try { localStorage.setItem(STUDENT_IDENTITY_KEY, JSON.stringify({ name:String(v.name||""), email:String(v.email||"").toLowerCase(), phone:String(v.phone||""), student_id:String(v.student_id||"") })); } catch (e) {}
 }
 function completedExamIds_() {
-  try { const a = JSON.parse(localStorage.getItem("zion_completed_exams_v1") || "[]"); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); }
+  try { const a = JSON.parse(localStorage.getItem("zion_completed_exams_v2:" + (getSavedIdentity_().student_id || "guest")) || "[]"); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); }
 }
 function rememberCompletedExam_(id) {
   if (!id) return;
-  try { const a = Array.from(completedExamIds_()); if (!a.includes(id)) a.push(id); localStorage.setItem("zion_completed_exams_v1", JSON.stringify(a)); } catch (e) {}
+  try { const a = Array.from(completedExamIds_()); if (!a.includes(id)) a.push(id); localStorage.setItem("zion_completed_exams_v2:" + (getSavedIdentity_().student_id || "guest"), JSON.stringify(a)); } catch (e) {}
 }
 
 // Sound and vibration are always enabled. Mobile browsers still require a real
@@ -433,7 +433,8 @@ function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); windo
 async function api(body) {
   if (API_URL.indexOf("PASTE_") === 0) throw new Error("Add your Apps Script Web App URL in index.html (API_URL), ending in /exec.");
   const q = encodeURIComponent(JSON.stringify(body));
-  const sensitive = ["send_otp", "verify_otp", "register_student", "start", "switch_language", "save_progress"].includes(body.action);
+  const readOnlyActions = new Set(["home", "list_exams", "get_exam_list", "leaderboard", "get_leaderboard"]);
+   const sensitive = !readOnlyActions.has(String(body.action || ""));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   let r;
@@ -584,7 +585,8 @@ function draw(exams, head) {
   exams = (exams || []).slice().sort((a,b) => (Number(a.display_order) || 999999) - (Number(b.display_order) || 999999));
   const cats = ["All", ...new Set(exams.flatMap(x => x.categories || []))];
   const chips = cats.length > 2 ? el("div", { class: "chips" }, cats.map(c => el("button", { class: c === cat ? "" : "ghost", onclick: () => { cat = c; draw(exams, head); } }, c))) : null;
-  const shown = exams.filter(x => cat === "All" || (x.categories || []).includes(cat));
+  const homeExams = exams.filter(x => x.show_on_home !== false && String(x.show_on_home || "yes").toLowerCase() !== "no");
+   const shown = homeExams.filter(x => cat === "All" || (x.categories || []).includes(cat));
   const locallyCompleted = completedExamIds_();
   const active = shown.filter(x => (!x.window || x.window.state !== "closed") && !locallyCompleted.has(x.exam_id));
   const completed = shown.filter(x => (x.window && x.window.state === "closed") || locallyCompleted.has(x.exam_id));
