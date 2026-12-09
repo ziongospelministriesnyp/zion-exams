@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b63">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 <title>Zion exams</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -132,6 +138,166 @@ button:hover:not(:disabled){transform:translateY(-1px)}
 .question-language-pane[lang="te"] .question-language-heading{font-size:.9rem}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
+
+/* Phone-first layout and controls */
+:root{--safe-bottom:env(safe-area-inset-bottom,0px)}
+html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{touch-action:pan-y; -webkit-tap-highlight-color:transparent}
+input,select,textarea,button{font-size:16px;max-width:100%;touch-action:manipulation}
+main{width:min(100%,760px);padding-left:clamp(12px,3vw,22px);padding-right:clamp(12px,3vw,22px);padding-bottom:calc(72px + var(--safe-bottom))}
+.card{box-shadow:0 8px 24px rgba(18,32,56,.055);border-radius:16px}
+button{min-height:44px;border-radius:12px}
+select,input,textarea{min-height:46px;border-radius:12px}
+/* Selected exam topper */
+.topper-card{position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 28%,#d5dbe8);background:linear-gradient(135deg,#fff 0%,var(--tint) 100%);box-shadow:0 12px 32px rgba(15,107,99,.11)}
+.topper-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}
+.topper-kicker{font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.topper-name{font-size:1.3rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.topper-score{font-size:.92rem;color:var(--muted);font-weight:700;margin-top:5px}
+.topper-label{display:block;font-size:.82rem;font-weight:700;color:var(--muted);margin:10px 0 4px}
+.topper-crown{font-size:1.9rem;filter:drop-shadow(0 4px 6px rgba(180,130,0,.2));animation:trophyFloat 2.6s ease-in-out infinite}
+.topper-select{width:100%;background:#fff;margin-top:10px}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 6px}
+.section-heading h2{margin:0;font-size:1.15rem}
+.completed-wrap{margin-top:24px;padding-top:14px;border-top:1px dashed var(--line)}
+.exam-card{animation:cardRise .42s cubic-bezier(.2,.75,.25,1) both;animation-delay:calc(var(--card-order,0)*45ms)}
+.exam-card.completed{opacity:.96;border-style:solid;background:rgba(255,255,255,.94)}
+.completed-summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;font-weight:800}
+.completed-summary::-webkit-details-marker{display:none}
+.completed-title{font-size:1.05rem;overflow-wrap:anywhere}
+.completed-open{font-size:.82rem;color:var(--accent);white-space:nowrap;font-weight:800}
+.completed-collapsed[open] .completed-summary{margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.exam-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.exam-actions button{flex:1 1 140px}
+/* Profile */
+.profile-hero{display:flex;align-items:center;gap:14px;padding:18px;background:linear-gradient(135deg,var(--accent),#163b52);color:#fff;border-radius:20px;box-shadow:0 14px 34px rgba(12,38,58,.19)}
+.profile-avatar{width:62px;height:62px;flex:0 0 62px;border-radius:20px;display:grid;place-items:center;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.35);font-size:1.45rem;font-weight:800}
+.profile-name{font-size:1.25rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.profile-contact{font-size:.88rem;color:rgba(255,255,255,.82);overflow-wrap:anywhere}
+.profile-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.profile-stat{min-width:0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 12px;box-shadow:0 5px 18px rgba(18,32,56,.045)}
+.profile-stat .big{font-size:1.35rem;line-height:1.2;overflow-wrap:anywhere}
+.profile-stat .muted{font-size:.8rem;margin-top:5px}
+.attempt-list{display:grid;gap:10px}
+.attempt-card{border:1px solid var(--line);background:#fff;border-radius:15px;padding:14px;box-shadow:0 5px 16px rgba(18,32,56,.04)}
+.attempt-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.attempt-title{font-weight:800;overflow-wrap:anywhere}
+.attempt-meta{display:flex;flex-wrap:wrap;gap:7px 12px;color:var(--muted);font-size:.84rem;margin-top:6px}
+.attempt-result{margin-top:10px;font-weight:800}
+.profile-form .f{display:block;margin:12px 0 6px}
+/* Motion: visible, but transform/opacity only to avoid slowing low-end phones */
+@keyframes cardRise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes topperGlow{0%,100%{box-shadow:0 12px 32px rgba(15,107,99,.11)}50%{box-shadow:0 14px 38px rgba(15,107,99,.21)}}
+@keyframes softPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+@keyframes trophyFloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-5px) rotate(4deg)}}
+.topper-card{animation:topperGlow 3.2s ease-in-out infinite}
+
+/* Extra tactile motion: compositor-friendly transform/opacity animations. */
+button{transition:transform .16s cubic-bezier(.2,.8,.2,1),filter .16s ease,box-shadow .18s ease}
+button:active{transform:translateY(1px) scale(.975);filter:brightness(.92)}
+.card{transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease}
+.exam-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(19,38,64,.10)}
+.topper-card{position:relative;isolation:isolate;animation:topperGlow 2.8s ease-in-out infinite,cardRise .5s cubic-bezier(.2,.75,.25,1) both}
+.topper-card:after{content:"";position:absolute;z-index:-1;top:-70%;left:-35%;width:34%;height:240%;transform:rotate(24deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.62),transparent);animation:topperShine 5.4s ease-in-out infinite}
+@keyframes topperShine{0%,55%{left:-45%;opacity:0}68%{opacity:.8}100%{left:130%;opacity:0}}
+@keyframes buttonPop{0%{transform:scale(.96)}55%{transform:scale(1.035)}100%{transform:scale(1)}}
+@keyframes profileEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.profile-hero{animation:profileEnter .42s ease-out both}
+.profile-stat{animation:cardRise .42s ease-out both}
+.loading-msg{display:flex;align-items:center;gap:10px;margin:12px 0;padding:12px 14px;border-radius:12px;background:var(--tint);color:var(--accent-d);font-weight:800}
+.inline-spinner{display:inline-block;width:17px;height:17px;flex:0 0 17px;border:3px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);border-radius:50%;animation:zionSpin .72s linear infinite;vertical-align:middle}
+@keyframes zionSpin{to{transform:rotate(360deg)}}
+.zion-burst{position:fixed;z-index:80;left:50%;top:36%;width:1px;height:1px;pointer-events:none}
+.zion-burst i{position:absolute;left:0;top:0;width:8px;height:13px;border-radius:3px;background:hsl(calc(var(--i)*23),82%,54%);opacity:0;transform:translate(0,0) rotate(0)}
+.zion-burst.run i{animation:zionConfetti 1.05s cubic-bezier(.15,.65,.35,1) calc(var(--i)*12ms) both}
+@keyframes zionConfetti{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.5)}12%{opacity:1}100%{opacity:0;transform:translate(calc(var(--x)*2),170px) rotate(calc(var(--r) + 260deg)) scale(.8)}}
+.badge.gold{animation:softPulse 2.4s ease-in-out infinite}
+/* PWA safe area + no horizontal overflow on all phone widths */
+@media(max-width:650px){
+  body{font-size:16px;line-height:1.48}
+  main{max-width:none;width:100%;padding:16px 12px calc(80px + var(--safe-bottom))}
+  h1{font-size:1.52rem;line-height:1.18;margin-bottom:7px}
+  h2{font-size:1.08rem;line-height:1.3}
+  .row{align-items:flex-start;gap:9px}
+  .titlegrp{gap:9px;min-width:0}
+  .titlegrp h1{font-size:1.42rem;overflow-wrap:anywhere}
+  .card{padding:15px 14px;margin:11px 0;border-radius:17px}
+  .meta{gap:7px 11px;font-size:.82rem}
+  .btns{gap:8px}
+  .btns>button{flex:1 1 calc(50% - 8px);min-width:0}
+  .exam-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .exam-actions button{width:100%;padding:11px 8px;font-size:.94rem}
+  .titlegrp+.btns{width:100%;justify-content:flex-start}
+  .titlegrp+.btns>button{flex:1 1 0}
+  .chips{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chips button{white-space:nowrap;flex:0 0 auto;min-height:40px}
+  .topper-head{align-items:flex-start}
+  .topper-name{font-size:1.18rem}
+  .topper-crown{font-size:1.65rem}
+  .topper-card{padding:16px}
+  .profile-hero{padding:15px;border-radius:18px}
+  .profile-avatar{width:54px;height:54px;flex-basis:54px;border-radius:17px}
+  .profile-stat-grid{gap:7px}
+  .profile-stat{padding:11px 9px;border-radius:13px}
+  .profile-stat .big{font-size:1.18rem}
+  .profile-stat .muted{font-size:.73rem}
+  .attempt-card{padding:12px}
+  .scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .bar{padding:calc(7px + env(safe-area-inset-top,0px)) 10px 8px}
+  .bar .in{gap:7px;flex-wrap:wrap}
+  .timer{font-size:1.35rem}
+  .exam-toolbar-controls{width:100%;justify-content:space-between}
+  .exam-back-button{font-size:.82rem;min-height:38px}
+  .exam-language-select{font-size:16px;max-width:130px}
+  .q.para{margin:18px 0;padding:15px 13px}
+  .q.para textarea{min-height:165px}
+  .opt{padding:11px 10px;gap:8px}
+  .modal{padding:12px}
+  .modalbox{padding:22px 17px;border-radius:18px}
+  .reggrid{grid-template-columns:1fr}
+  .reggrid .wide{grid-column:auto}
+  .slot>div{min-width:0}
+}
+@media(max-width:360px){
+  main{padding-left:10px;padding-right:10px}
+  .card{padding:13px 11px}
+  .btns>button{font-size:.9rem}
+  .profile-stat .big{font-size:1.05rem}
+  .exam-actions{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  .topper-card,.topper-crown,.badge.gold,.exam-card,.profile-hero,.profile-stat,.topper-card:after,.zion-burst i{animation:none!important}
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
+}
+
+
+/* Additional lively motion with compositor-friendly properties (no layout animation). */
+@keyframes zionPageIn{0%{opacity:0;transform:translateY(10px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes zionTapGlow{0%{box-shadow:0 0 0 0 rgba(15,107,99,.30)}65%{box-shadow:0 0 0 9px rgba(15,107,99,0)}100%{box-shadow:0 0 0 0 rgba(15,107,99,0)}}
+@keyframes zionQuestionIn{0%{opacity:0;transform:translateY(18px) scale(.985)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes zionStartPulse{0%,100%{transform:scale(1);filter:brightness(1)}45%{transform:scale(1.035);filter:brightness(1.12)}}
+@keyframes zionTimerPulse{0%,100%{text-shadow:0 0 0 transparent}50%{text-shadow:0 0 18px currentColor}}
+#app{animation:zionPageIn .34s cubic-bezier(.18,.7,.25,1) both}
+.exam-card{will-change:transform,opacity}
+.exam-card:active{animation:zionTapGlow .55s ease-out}
+.q{animation:zionQuestionIn .32s cubic-bezier(.2,.75,.25,1) both;animation-delay:calc(var(--card-order,0)*22ms)}
+.q .opt:active{transform:scale(.992);transition:transform .08s ease}
+button[data-sfx="start"]{animation:zionStartPulse 2.2s ease-in-out infinite;box-shadow:0 8px 22px rgba(15,107,99,.16)}
+.timer.low{animation:zionTimerPulse .9s ease-in-out infinite}
+.topper-card:after{will-change:transform,opacity}
+/* Mobile anti-capture deterrence: hide exam content during detected app switching/blur. */
+html.shield #app{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.shield #app input,html.shield #app textarea{user-select:text;-webkit-user-select:text}
+html.capture-suspected #app,html.capture-suspected #bar{filter:blur(16px) brightness(.55);transition:filter .08s linear}
+html.capture-suspected #curtain{display:flex!important}
+@media(max-width:650px){
+  .exam-card{animation-duration:.30s;animation-delay:calc(var(--card-order,0)*24ms)}
+  .q{animation-duration:.27s;animation-delay:calc(var(--card-order,0)*13ms)}
+  button[data-sfx="start"]{animation-duration:1.8s}
+}
+@media(prefers-reduced-motion:reduce){#app,.q,button[data-sfx="start"]{animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -142,12 +308,114 @@ button:hover:not(:disabled){transform:translateY(-1px)}
 
 <script>
 // 1) Paste your Apps Script Web App URL (ends with /exec) between the quotes:
-const API_URL = "https://script.google.com/macros/s/AKfycbxavR9--WjItLDeDXP3oPkOVWPbhwSKVXVemLCUHq_nOQBwlww8HFvq8vXE9ey0q8blzA/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbwkoZ--kw4lfAgwBf8IMcLA9XMBEQGDQmACNgWy_b8PD0b5AbMFe918JxFM42glL-DLeQ/exec";
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault(); deferredInstallPrompt = e;
+  const holder = document.querySelector(".home-actions");
+  if (holder && !holder.querySelector(".pwa-install")) holder.prepend(el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app"));
+});
+window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; });
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
 
 const app = document.getElementById("app");
 const bar = document.getElementById("bar");
 let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, submitting = false, cat = "All";
 let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, avatars: [] };
+const STUDENT_IDENTITY_KEY = "zion_student_identity_v1";
+function getSavedIdentity_() {
+  try { const v = JSON.parse(localStorage.getItem(STUDENT_IDENTITY_KEY) || "null"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+}
+function saveStudentIdentity_(v) {
+  try { localStorage.setItem(STUDENT_IDENTITY_KEY, JSON.stringify({ name:String(v.name||""), email:String(v.email||"").toLowerCase(), phone:String(v.phone||""), student_id:String(v.student_id||"") })); } catch (e) {}
+}
+function completedExamIds_() {
+  try { const a = JSON.parse(localStorage.getItem("zion_completed_exams_v1") || "[]"); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); }
+}
+function rememberCompletedExam_(id) {
+  if (!id) return;
+  try { const a = Array.from(completedExamIds_()); if (!a.includes(id)) a.push(id); localStorage.setItem("zion_completed_exams_v1", JSON.stringify(a)); } catch (e) {}
+}
+
+// Sound and vibration are always enabled. Mobile browsers still require a real
+// user gesture before Web Audio can start; the first tap unlocks the audio engine.
+const effectsEnabled = true;
+let audioCtx = null, audioMaster = null, audioCompressor = null;
+function ensureAudioEngine_() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return false;
+  if (!audioCtx) {
+    audioCtx = new Audio();
+    audioMaster = audioCtx.createGain();
+    audioCompressor = audioCtx.createDynamicsCompressor();
+    audioCompressor.threshold.setValueAtTime(-14, audioCtx.currentTime);
+    audioCompressor.knee.setValueAtTime(18, audioCtx.currentTime);
+    audioCompressor.ratio.setValueAtTime(4, audioCtx.currentTime);
+    audioCompressor.attack.setValueAtTime(0.004, audioCtx.currentTime);
+    audioCompressor.release.setValueAtTime(0.22, audioCtx.currentTime);
+    audioMaster.gain.setValueAtTime(0.92, audioCtx.currentTime);
+    audioMaster.connect(audioCompressor);
+    audioCompressor.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === "suspended") {
+    const resumed = audioCtx.resume();
+    if (resumed && typeof resumed.catch === "function") resumed.catch(() => {});
+  }
+  return true;
+}
+function playTone_(frequency, delay, duration, volume, wave) {
+  if (!audioCtx || !audioMaster) return;
+  const now = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = wave || "triangle";
+  osc.frequency.setValueAtTime(frequency, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  // Amplitude raised substantially from the previous quiet 0.04–0.07 range.
+  gain.gain.exponentialRampToValueAtTime(Math.min(0.28, Math.max(0.0002, volume || 0.18)), now + 0.009);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain); gain.connect(audioMaster);
+  osc.start(now); osc.stop(now + duration + 0.025);
+}
+function uiFeedback(kind) {
+  const patterns = {
+    tap:     { tones: [[620,0,.075,.16],[880,.05,.075,.13]], vibration: 24 },
+    select:  { tones: [[760,0,.09,.17],[1040,.055,.07,.12]], vibration: [22,30,22] },
+    start:   { tones: [[440,0,.15,.2],[660,.10,.16,.21],[880,.21,.23,.23],[1175,.36,.16,.17]], vibration: [42,28,48] },
+    success: { tones: [[660,0,.16,.2],[880,.11,.18,.22],[1175,.24,.22,.24],[1480,.40,.24,.19]], vibration: [42,30,48,30,65] },
+    error:   { tones: [[310,0,.16,.2],[230,.12,.20,.2],[180,.27,.18,.16]], vibration: [55,35,75] }
+  };
+  const p = patterns[kind] || patterns.tap;
+  try { if (navigator.vibrate) navigator.vibrate(p.vibration); } catch (e) {}
+  try {
+    if (!ensureAudioEngine_()) return;
+    p.tones.forEach(t => playTone_(t[0], t[1], t[2], t[3], "triangle"));
+  } catch (e) {}
+}
+document.addEventListener("click", e => {
+  const b = e.target && e.target.closest ? e.target.closest("button") : null;
+  if (b && !b.disabled) uiFeedback(b.getAttribute("data-sfx") || "tap");
+}, true);
+document.addEventListener("change", e => {
+  if (e.target && e.target.matches && e.target.matches('input[type="radio"]')) uiFeedback("select");
+}, true);
+function celebrateStart_() {
+  if (!effectsEnabled) return;
+  const burst = el("div", { class: "zion-burst", "aria-hidden": "true" },
+    Array.from({length:18}, (_,i) => el("i", { style: "--i:"+i+";--x:"+((i%6)-2.5)*24+"px;--r:"+(i*37%180)+"deg" })));
+  document.body.append(burst);
+  requestAnimationFrame(() => burst.classList.add("run"));
+  setTimeout(() => burst.remove(), 1250);
+  uiFeedback("success");
+}
+async function installApp() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  try { await deferredInstallPrompt.userChoice; } catch (e) {}
+  deferredInstallPrompt = null;
+}
+
 
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
@@ -165,7 +433,7 @@ function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); windo
 async function api(body) {
   if (API_URL.indexOf("PASTE_") === 0) throw new Error("Add your Apps Script Web App URL in index.html (API_URL), ending in /exec.");
   const q = encodeURIComponent(JSON.stringify(body));
-  const sensitive = ["send_otp", "verify_otp", "register_student", "switch_language", "save_progress"].includes(body.action);
+  const sensitive = ["send_otp", "verify_otp", "register_student", "start", "switch_language", "save_progress"].includes(body.action);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   let r;
@@ -246,44 +514,111 @@ async function showList() {
   const head = () => {
     const pos = (S.avatar || {}).position || "after_title", av = avatarsEl(S.avatars, S.avatar), title = el("h1", {}, S.title);
     const left = pos === "before_title" ? [av, title] : [title, pos === "after_title" ? av : null];
-    return [el("div", { class: "row" },
+    const actions = [pos === "right_corner" ? av : null, deferredInstallPrompt ? el("button", { class: "ghost", onclick: installApp }, "Install app") : null,
+      el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"), el("button", { class: "ghost", onclick: showProfile }, "My profile")];
+    return [el("div", { class: "row home-header" },
       el("div", { class: "titlegrp" }, left),
-      el("div", { class: "btns" }, pos === "right_corner" ? av : null, el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"), el("button", { class: "ghost", onclick: showProfile }, "My profile"))),
+      el("div", { class: "btns home-actions" }, actions)),
       el("p", { class: "muted" }, S.subtitle)];
   };
-  render(...head(), el("p", {}, "Loading exams…"));
+  let cached = null, renderedSignature = "";
+  try {
+    const raw = localStorage.getItem("zion_home_payload_v3");
+    if (raw) { const c = JSON.parse(raw); if (c && c.payload && Date.now() - c.savedAt < 86400000) cached = c.payload; }
+  } catch (e) {}
+  if (cached && cached.ok) {
+    if (cached.settings) { S = cached.settings; document.title = S.title; applyTheme(S.theme); }
+    renderedSignature = JSON.stringify(cached);
+    draw(cached.exams || [], head);
+  } else {
+    render(...head(), el("div", { class: "loading-card" }, el("span", { class: "inline-spinner" }), " Loading exams…"));
+  }
   try {
     const d = await api({ action: "exams" });
     if (!d.ok) throw new Error(d.error);
-    if (d.settings) { S = d.settings; document.title = S.title; applyTheme(S.theme); }
-    draw(d.exams, head);
+    const freshSignature = JSON.stringify(d);
+    try { localStorage.setItem("zion_home_payload_v3", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
+    // Do not re-render the whole app if the server response is identical to the
+    // cached first paint. This removes the visible double-load / second animation.
+    if (freshSignature !== renderedSignature) {
+      if (d.settings) { S = d.settings; document.title = S.title; applyTheme(S.theme); }
+      draw(d.exams, head);
+      renderedSignature = freshSignature;
+    }
   } catch (e) {
-    render(...head(), el("div", { class: "msg", role: "alert" }, "Could not load exams. " + e.message), el("p", {}, el("button", { onclick: showList }, "Try again")));
+    if (!cached) render(...head(), el("div", { class: "msg", role: "alert" }, "Could not load exams. " + e.message), el("p", {}, el("button", { onclick: showList }, "Try again")));
   }
 }
-function draw(exams, head) {
-  const cats = ["All", ...new Set(exams.flatMap(x => x.categories))];
-  const chips = cats.length > 2 ? el("div", { class: "chips" }, cats.map(c => el("button", { class: c === cat ? "" : "ghost", onclick: () => { cat = c; draw(exams, head); } }, c))) : null;
-  const shown = exams.filter(x => cat === "All" || x.categories.includes(cat));
-  const list = shown.length ? shown.map(examCard) : [el("p", { class: "muted" }, "No exams are open right now. Check back later.")];
-  const featured = exams.filter(x => x.leaderboard).map(x => leaderboardCard(x.leaderboard, "Leaderboard: " + x.title));
-  render(...head(), chips, ...list, ...featured);
+function topRankerPanel(exams) {
+  if (!exams.length) return null;
+  const savedId = (() => { try { return localStorage.getItem("zion_topper_exam_v1") || ""; } catch (e) { return ""; } })();
+  const initial = exams.find(x => x.exam_id === savedId) || exams[0];
+  const select = el("select", { class: "topper-select", "aria-label": "Choose exam for first ranker" },
+    exams.map(x => el("option", { value: x.exam_id }, x.title)));
+  select.value = initial.exam_id;
+  const name = el("div", { class: "topper-name", "aria-live": "polite" });
+  const score = el("div", { class: "topper-score", "aria-live": "polite" });
+  const update = x => {
+    const t = x && x.top_ranker;
+    const chosen = t && t.name && !["yes","no","true","false","1","0"].includes(String(t.name).trim().toLowerCase());
+    name.textContent = chosen ? t.name : "No topper selected yet";
+    score.textContent = !chosen ? "Enter the candidate's exact name in this exam's Exams!AE cell (topper_name)."
+      : t.has_result ? (t.final_score + " / " + t.total_marks + " marks · " + t.percent + "%")
+      : "Name selected by administrator · matching result not found yet.";
+  };
+  update(initial);
+  select.addEventListener("change", () => {
+    const x = exams.find(v => v.exam_id === select.value) || exams[0];
+    try { localStorage.setItem("zion_topper_exam_v1", x.exam_id); } catch (e) {}
+    update(x);
+  });
+  return el("section", { class: "card topper-card" },
+    el("div", { class: "topper-head" },
+      el("div", { class: "topper-details" },
+        el("div", { class: "topper-kicker" }, "Exam topper · Rank 1"),
+        name, score),
+      el("div", { class: "topper-crown", "aria-hidden": "true" }, "🏆")),
+    el("label", { class: "topper-label" }, "Choose exam"), select);
 }
-function examCard(x) {
+function draw(exams, head) {
+  exams = (exams || []).slice().sort((a,b) => (Number(a.display_order) || 999999) - (Number(b.display_order) || 999999));
+  const cats = ["All", ...new Set(exams.flatMap(x => x.categories || []))];
+  const chips = cats.length > 2 ? el("div", { class: "chips" }, cats.map(c => el("button", { class: c === cat ? "" : "ghost", onclick: () => { cat = c; draw(exams, head); } }, c))) : null;
+  const shown = exams.filter(x => cat === "All" || (x.categories || []).includes(cat));
+  const locallyCompleted = completedExamIds_();
+  const active = shown.filter(x => (!x.window || x.window.state !== "closed") && !locallyCompleted.has(x.exam_id));
+  const completed = shown.filter(x => (x.window && x.window.state === "closed") || locallyCompleted.has(x.exam_id));
+  const primary = active.length ? active.map((x,i) => examCard(x, false, i)) : [el("p", { class: "muted" }, "No open or upcoming exams. Check the completed section below.")];
+  const completedBlock = completed.length ? el("div", { class: "completed-wrap" },
+    el("div", { class: "section-heading" }, el("h2", {}, "Completed exams"), el("span", { class: "tag" }, String(completed.length))),
+    ...completed.map((x,i) => examCard(x, true, i))) : null;
+  render(...head(), topRankerPanel(exams), chips,
+    el("div", { class: "section-heading" }, el("h2", {}, "All exams"), el("span", { class: "muted" }, String(active.length + completed.length) + " exams")),
+    ...primary, completedBlock);
+}
+function examCard(x, completed, orderIndex) {
   const w = x.window || { state: "open" };
   const wt = w.state === "upcoming" ? "Opens " + fmtDay(w.from) : w.state === "closed" ? "Closed" : (w.until ? "Open until " + fmtDay(w.until) : null);
   const att = x.max_attempts === 0 ? "Unlimited attempts" : x.max_attempts + (x.max_attempts === 1 ? " attempt" : " attempts");
-  return el("section", { class: "card" },
-    el("div", { class: "row" },
-      el("div", {}, el("h2", {}, x.title),
-        el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks"),
-          x.negative_marks > 0 ? el("span", {}, "−" + x.negative_marks + " per wrong MCQ") : null, el("span", {}, att),
-          x.bonus_points ? el("span", {}, "+" + x.bonus_points + " bonus points available") : null)),
+  const details = el("div", {},
+    el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks"),
+      x.negative_marks > 0 ? el("span", {}, "Default −" + x.negative_marks + " per wrong MCQ") : null, el("span", {}, att),
+      x.bonus_points ? el("span", {}, "+" + x.bonus_points + " bonus points available") : null),
+    el("div", { class: "row", style: "margin-top:10px" },
       el("div", { class: "btns" }, x.categories.map(c => el("span", { class: "tag" }, c)),
         wt ? el("span", { class: "tag" + (w.state === "open" ? "" : " req") }, wt) : null)),
-    el("div", { class: "btns", style: "margin-top:12px" },
-      el("button", { onclick: () => showEntry(x, "start") }, "Open exam"),
+    el("div", { class: "exam-actions" },
+      el("button", { onclick: () => showEntry(x, "start") }, completed ? (x.max_attempts === 0 || x.max_attempts > 1 ? "View result / attempt" : "View result") : "Open exam"),
       el("button", { class: "ghost", onclick: () => showLeaderboard(x) }, "Leaderboard")));
+  if (completed) {
+    const wrap = el("details", { class: "card exam-card completed completed-collapsed", style: "--card-order:" + (orderIndex || 0) },
+      el("summary", { class: "completed-summary" }, el("span", { class: "completed-title" }, x.title), el("span", { class: "completed-open" }, "View details ▾")),
+      details);
+    wrap.addEventListener("toggle", () => { const label = wrap.querySelector(".completed-open"); if (label) label.textContent = wrap.open ? "Hide details ▴" : "View details ▾"; });
+    return wrap;
+  }
+  return el("section", { class: "card exam-card", style: "--card-order:" + (orderIndex || 0) },
+    el("div", {}, el("h2", {}, x.title), details));
 }
 
 // ---------- register / start ----------
@@ -294,9 +629,11 @@ function showEntry(x, mode, note, roll) {
   const labelMap = { student_id: "Student ID", name: "Full name", email: "Email", phone: "Phone number" };
   const inputMap = { student_id: ["text", "student_id"], name: ["text", "name"], email: ["email", "email"], phone: ["tel", "tel"] };
   const F = {};
+  const savedIdentity = getSavedIdentity_();
   asks.forEach(k => {
     const meta = inputMap[k] || inputMap.student_id;
-    F[k] = el("input", { type: meta[0], id: "entry_" + k, autocomplete: meta[1], inputmode: k === "phone" ? "tel" : null });
+    const savedValue = k === "student_id" ? savedIdentity.student_id : savedIdentity[k];
+    F[k] = el("input", { type: meta[0], id: "entry_" + k, autocomplete: meta[1], inputmode: k === "phone" ? "tel" : null, value: savedValue || "" });
   });
   const who = () => {
     const out = {};
@@ -308,30 +645,36 @@ function showEntry(x, mode, note, roll) {
   const msg = el("div", { class: "msg", role: "alert" });
   const langChoices = Array.isArray(x.languages) && x.languages.length ? x.languages : [{ code: "en", label: "English" }];
   const langSelect = el("select", { id: "exam_language" }, langChoices.map(v => el("option", { value: v.code }, v.label)));
-  const go = el("button", { disabled: w.state === "upcoming" }, "Start exam");
+  const go = el("button", { disabled: w.state === "upcoming", "data-sfx": "start" }, "Start exam");
   go.addEventListener("click", async () => {
-    msg.textContent = ""; go.disabled = true;
+    msg.className = "loading-msg";
+    msg.replaceChildren(el("span", { class: "inline-spinner" }), " Preparing your question paper…");
+    go.disabled = true; go.textContent = "Starting…";
     try {
       const d = await api(Object.assign({ action: "start", exam_id: x.exam_id, language: langSelect.value }, who()));
       if (!d.ok) throw new Error(d.error);
       if (d.already) { showResult(d); return; }
       beginExam(d);
-    } catch (e) { msg.textContent = e.message || "Something went wrong. Try again."; go.disabled = w.state === "upcoming"; }
+    } catch (e) {
+      msg.className = "msg"; msg.textContent = e.message || "Something went wrong. Try again.";
+      go.disabled = w.state === "upcoming"; go.textContent = "Start exam";
+      uiFeedback("error");
+    }
   });
   const fields = asks.map(k => [el("label", { class: "f", for: "entry_" + k }, labelMap[k] || k), F[k]]).flat();
   const needReg = el("p", { class: "hint" }, "Not registered yet? ", el("button", { class: "ghost", onclick: showStudentRegistration }, "Complete one-time registration"));
   render(
     el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams")),
     el("h1", {}, x.title),
-    el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks"), x.negative_marks > 0 ? el("span", {}, "−" + x.negative_marks + " per wrong MCQ") : null),
+    el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks"), x.negative_marks > 0 ? el("span", {}, "Default −" + x.negative_marks + " per wrong MCQ") : null),
     el("section", { class: "card" },
       note ? el("p", { class: "okmsg" }, note) : null,
       roll ? el("div", { class: "rollbox" }, el("small", {}, "Your roll number"), el("b", {}, roll)) : null,
       w.state === "upcoming" ? el("div", { class: "alert" }, "This exam opens on " + fmtDay(w.from) + ".") : null,
       w.state === "closed" ? el("div", { class: "alert" }, "This exam is closed. Enter your details to view an existing result.") : null,
       x.anti_cheat ? el("div", { class: "alert red" }, "Security: leaving this page can trigger a warning. Repeated exits may submit your exam automatically.") : null,
-      x.block_screenshots ? el("div", { class: "alert" }, "Screenshot/print detection is enabled. The configured attempt limit is " + (x.screenshot_limit || "not set") + ". A browser cannot reliably block screenshots taken with hardware buttons, quick settings, gesture controls or system-level capture menus. Detected page exits and keyboard shortcuts can be counted, but this is not OS-level blocking.") : null,
-      x.negative_marks > 0 ? el("div", { class: "alert" }, "Negative marking: each incorrect MCQ answer deducts " + x.negative_marks + " marks. Unanswered questions and paragraph answers are not penalized.") : null,
+      x.block_screenshots ? el("div", { class: "alert" }, "Mobile anti-cheat deterrence is enabled. The app records browser-detectable interruptions and shortcuts, hides the exam when the app loses focus, and uses your name/roll watermark. System-level phone screenshots cannot be completely blocked by a website or PWA.") : null,
+      x.negative_marks > 0 ? el("div", { class: "alert" }, "Default negative marking: −" + x.negative_marks + " for a wrong MCQ. A question can override this amount; its exact penalty is shown beside the question. Blank answers and paragraph questions are not penalized.") : null,
       asks.map(k => el("div", {}, el("label", { class: "f", for: "entry_" + k }, labelMap[k] || k), F[k])),
       langChoices.length > 1 ? el("div", {}, el("label", { class: "f", for: "exam_language" }, "Exam language"), langSelect) : null,
       msg, needReg,
@@ -411,6 +754,7 @@ function showStudentRegistration() {
       }
       if (!d.ok) throw new Error(d.error);
       registered = true;
+      saveStudentIdentity_({ name: name.value.trim(), email: verifiedEmail, phone: phone.value.trim(), student_id: d.student_id || "" });
       ok.hidden = false;
       ok.replaceChildren("Registration completed. Save your unique Student ID:", el("div", { class: "rollbox" }, el("small", {}, "Your Student ID"), el("b", {}, d.student_id)));
       msg.className = "okmsg";
@@ -442,7 +786,7 @@ function beginExam(d) {
   submitting = false; stopTimer();
   const timed = d.duration_min > 0;
   session = {
-    id: d.attempt_id, studentId: d.student_id || "", qs: d.questions || [], answers: {},
+    id: d.attempt_id, examId: d.exam_id || "", studentId: d.student_id || "", qs: d.questions || [], answers: {},
     timed, anti: !!d.anti_cheat, viol: 0, away: false, force: false, finished: false,
     bonus: 0, shield: !!d.shield, shotLimit: d.screenshot_limit || 0, reason: "",
     shots: 0, picking: false, lastShot: 0, language: d.language || "en",
@@ -455,7 +799,7 @@ function beginExam(d) {
   const timer = el("div", { class: "timer", "aria-hidden": "true" }, timed ? "--:--" : "");
   const prog = el("div", { class: "prog" });
   const info = el("div", {}, el("div", { class: "t" }, d.title),
-    session.negativeMarks > 0 ? el("div", { class: "muted" }, "−" + session.negativeMarks + " marks per wrong MCQ · no penalty for blank answers") : null,
+    session.negativeMarks > 0 ? el("div", { class: "muted" }, "Default: −" + session.negativeMarks + " per wrong MCQ · question-level overrides may apply") : null,
     prog);
   const langButtons = {};
   let languageToggle = null;
@@ -525,14 +869,16 @@ function beginExam(d) {
     return [
       d.roll_no ? el("div", { class: "rollbox" }, el("small", {}, "Your roll number"), el("b", {}, d.roll_no)) : null,
       d.anti_cheat ? el("div", { class: "alert red" }, "Do not leave this page. If you switch to another app or tab you get ONE warning. A second exit submits the exam automatically.") : null,
-      d.shield ? el("div", { class: "alert" }, "Screenshot detection is enabled. Browser controls cannot block Android hardware-button or swipe screenshots. Detected shortcuts and page exits may be recorded.") : null,
+      d.shield ? el("div", { class: "alert" }, "Anti-cheat deterrence is active. Detectable shortcuts and focus interruptions may be recorded and the exam is hidden when you leave the app. System-level phone screenshots cannot be completely blocked by a browser app.") : null,
       intro, session.bonusNode, ...cards, session.submitMsg, el("p", {}, session.submitButton)
     ];
   }
   session.makeExamView = makeExamView;
   session.view = makeExamView();
   render(...session.view);
+  celebrateStart_();
   if (d.shield) armShield(d);
+  setStudentWatermark(d);
   setExamWatermark(d.watermark_image_url || "");
   updateProgress(); session.timerEl = timer;
   if (timed) {
@@ -606,7 +952,7 @@ function questionLanguagePane(q, index, language, active, update) {
       if (active) {
         pane.append(el("label", { class: "opt" },
           el("input", { type: "radio", name: "q_" + q.q_id, value: o.key, checked: saved === o.key,
-            onchange: () => { session.answers[q.q_id] = o.key; clearMissing(q); update(); } }),
+            onchange: () => { session.answers[q.q_id] = o.key; clearMissing(q); update(); uiFeedback("select"); } }),
           el("span", { lang: language.code, dir: "auto" }, o.key + ". " + o.text)));
       } else {
         pane.append(el("div", { class: "opt static" }, el("span", { lang: language.code, dir: "auto" }, o.key + ". " + o.text)));
@@ -632,7 +978,9 @@ function questionCard(q, i, update) {
   const current = langs.find(l => l.code === session.language) || langs[0] || { code: session.language || "en", label: session.language === "te" ? "తెలుగు" : "English" };
   const body = el("div", { class: "dual-question-grid single-language-view" }, questionLanguagePane(q, i, current, true, update));
   return el("section", { class: "card q" + (q.type === "mcq" ? "" : " para"), id: "card_" + q.q_id },
-    el("div", { class: "qh" }, el("span", {}, "Question " + (i + 1) + (q.mandatory ? " (required)" : " (optional)")), el("span", {}, q.marks + (q.marks === 1 ? " mark" : " marks"))),
+    el("div", { class: "qh" },
+      el("span", {}, "Question " + (i + 1) + (q.mandatory ? " (required)" : " (optional)")),
+      el("span", {}, q.marks + (q.marks === 1 ? " mark" : " marks") + (q.type === "mcq" ? " · " + (Number(q.negative_marks) > 0 ? "−" + Number(q.negative_marks) + " if wrong" : "no negative mark") : ""))),
     body);
 }
 
@@ -731,15 +1079,21 @@ function watermarkUrl(txt) {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="230"><text x="20" y="120" transform="rotate(-25 200 115)" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="rgba(20,33,61,0.14)">' + t + '</text></svg>';
   return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
 }
+function setStudentWatermark(d) {
+  const old = document.getElementById("wm"); if (old) old.remove();
+  if (!d || d.watermark_enabled === false || String(d.watermark_enabled).toLowerCase() === "no") return;
+  const label = ((d.roll_no || "") + "  " + String(d.student_name || "").slice(0, 24)).trim();
+  if (!label) return;
+  const wm = el("div", { id: "wm", "aria-hidden": "true" });
+  wm.style.backgroundImage = watermarkUrl(label);
+  document.body.append(wm);
+}
 function armShield(d) {
   document.documentElement.classList.add("shield");
-  const wm = el("div", { id: "wm" });
-  wm.style.backgroundImage = watermarkUrl(((d.roll_no || "") + "  " + String(d.student_name || "").slice(0, 24)).trim());
-  document.body.append(wm);
   if (!document.getElementById("curtain")) document.body.append(el("div", { id: "curtain", role: "alert" }));
 }
 function disarmShield() {
-  document.documentElement.classList.remove("shield");
+  document.documentElement.classList.remove("shield", "capture-suspected");
   const wm = document.getElementById("wm"); if (wm) wm.remove();
   curtain(null);
 }
@@ -781,6 +1135,7 @@ function shotKey(e) {
 document.addEventListener("keydown", shotKey, true);
 document.addEventListener("keyup", shotKey, true);
 document.addEventListener("contextmenu", e => { if (shieldOn()) e.preventDefault(); });
+document.addEventListener("selectstart", e => { if (shieldOn() && !isField(e.target)) e.preventDefault(); }, true);
 ["copy", "cut"].forEach(t => document.addEventListener(t, e => { if (shieldOn() && !isField(e.target)) e.preventDefault(); }));
 document.addEventListener("dragstart", e => { if (shieldOn()) e.preventDefault(); });
 window.addEventListener("beforeprint", () => { if (shieldOn()) shotAttempt(); });
@@ -788,10 +1143,12 @@ window.addEventListener("beforeprint", () => { if (shieldOn()) shotAttempt(); })
 // are recorded as possible capture/interruption signals, not as confirmed screenshots.
 const shieldAway = (source) => {
   if (!shieldOn() || session.picking) return;
+  document.documentElement.classList.add("capture-suspected");
   shotAttempt(source || "focus/visibility");
-  if (shieldOn()) curtain("Exam temporarily hidden. A screen interruption signal has been recorded. Return to this window to continue.");
+  if (shieldOn()) curtain("Exam content hidden after a screen interruption. Return to this exam window to continue. The interruption is recorded for review.");
 };
 const shieldBack = () => {
+  document.documentElement.classList.remove("capture-suspected");
   if (shieldOn()) curtain(null);
   if (session && session.timed && Date.now() >= session.endTs) checkDeadline();
   if (session && !session.finished) flushProgressSave();
@@ -875,43 +1232,64 @@ async function submitExam(auto, reason) {
 // ---------- profile (name + email + phone, all required) ----------
 function showProfile() {
   applyTheme(S.theme);
-  const name = el("input", { type: "text", id: "pn", autocomplete: "name" });
-  const email = el("input", { type: "email", id: "pe", autocomplete: "email" });
-  const phone = el("input", { type: "tel", id: "pp", autocomplete: "tel", inputmode: "tel" });
+  const saved = getSavedIdentity_();
+  const name = el("input", { type: "text", id: "pn", autocomplete: "name", value: saved.name || "" });
+  const email = el("input", { type: "email", id: "pe", autocomplete: "email", value: saved.email || "" });
+  const phone = el("input", { type: "tel", id: "pp", autocomplete: "tel", inputmode: "tel", value: saved.phone || "" });
   const msg = el("div", { class: "msg", role: "alert" });
   const go = el("button", {}, "View my profile");
-  go.addEventListener("click", async () => {
+  const load = async () => {
     msg.textContent = ""; go.disabled = true;
-    try { const d = await api({ action: "profile", name: name.value, email: email.value, phone: phone.value }); if (!d.ok) throw new Error(d.error); drawProfile(d); }
-    catch (e) { msg.textContent = e.message; go.disabled = false; }
-  });
+    try {
+      const identity = { name: name.value.trim(), email: email.value.trim().toLowerCase(), phone: phone.value.trim() };
+      const d = await api(Object.assign({ action: "profile" }, identity));
+      if (!d.ok) throw new Error(d.error);
+      saveStudentIdentity_(Object.assign({}, identity, { student_id: d.student_id || saved.student_id || "" }));
+      drawProfile(d);
+    } catch (e) { msg.textContent = e.message; go.disabled = false; }
+  };
+  go.addEventListener("click", load);
   render(el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams")), el("h1", {}, "My profile"),
-    el("p", {}, "Enter the same name, email and phone number you used for your exams. All three must match."),
-    el("section", { class: "card" },
+    el("p", {}, saved.name ? "Your saved profile is filled in automatically on this device. You will not need to enter it again after refreshing." : "Enter the same name, email and phone number you used when registering. They will be saved on this device after successful verification."),
+    el("section", { class: "card profile-form" },
       el("label", { class: "f", for: "pn" }, "Full name"), name,
       el("label", { class: "f", for: "pe" }, "Email"), email,
       el("label", { class: "f", for: "pp" }, "Phone number"), phone, msg, el("p", {}, go)));
+  if (saved.name && saved.email && saved.phone) load();
 }
 function drawProfile(d) {
-  const o = d.overall, stat = (v, l) => el("div", { class: "stat" }, el("div", { class: "big" }, String(v)), el("div", { class: "muted" }, l));
-  const rows = d.attempts.map(a => el("tr", {},
-    el("td", {}, a.title), el("td", {}, a.roll_no || ""), el("td", {}, a.categories.join(", ")), el("td", {}, a.date ? new Date(a.date).toLocaleDateString() : ""),
-    el("td", {}, a.grade !== undefined ? a.final_score + " / " + a.total_marks + " (" + a.grade + ")" + (a.bonus > 0 ? " +" + a.bonus + " bonus" : "") : (a.status === "late" ? "Late, under review" : "Being graded")),
-    el("td", {}, badgeEl(a.badge))));
-  render(el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams")), el("h1", {}, "My profile"),
-    el("section", { class: "card" }, el("h2", {}, d.name), el("p", { class: "muted" }, d.email + "  |  Student ID: " + d.student_id),
-      el("div", { class: "stats" }, stat(o.attempts, "exams taken"), stat(o.avg_percent == null ? "-" : o.avg_percent + "%", "average score"), stat(o.graded, "graded"))),
-    d.streams.length ? el("section", { class: "card" }, el("h2", {}, "Performance by stream"),
-      ...d.streams.map(s => el("div", { style: "margin:16px 0" },
-        el("div", { class: "row" }, el("strong", {}, s.category), el("span", { class: "muted" }, s.avg_percent + "% average, " + s.attempts + (s.attempts === 1 ? " exam" : " exams") + ", best " + s.best_percent + "%")),
-        el("div", { class: "meter" }, el("i", { style: "width:" + Math.min(100, s.avg_percent) + "%" }))))) : null,
-    el("section", { class: "card" }, el("h2", {}, "All my exams"),
-      rows.length ? el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["Exam", "Roll no.", "Stream", "Date", "Result", "Badge"].map(h => el("th", {}, h)))), el("tbody", {}, rows))) : el("p", { class: "muted" }, "No exams taken yet.")));
+  const o = d.overall || {};
+  const initials = String(d.name || "Student").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
+  const stat = (v, l) => el("div", { class: "profile-stat" }, el("div", { class: "big" }, String(v)), el("div", { class: "muted" }, l));
+  const attempts = (d.attempts || []).map(a => {
+    const resultText = a.grade !== undefined
+      ? a.final_score + " / " + a.total_marks + " marks · " + a.grade + (a.bonus > 0 ? " · +" + a.bonus + " bonus" : "")
+      : (a.status === "late" ? "Late submission · under review" : "Being graded");
+    return el("article", { class: "attempt-card" },
+      el("div", { class: "attempt-title-row" }, el("div", { class: "attempt-title" }, a.title), badgeEl(a.badge)),
+      el("div", { class: "attempt-meta" }, el("span", {}, a.roll_no ? "Roll no. " + a.roll_no : ""), el("span", {}, (a.categories || []).join(", ")), el("span", {}, a.date ? new Date(a.date).toLocaleDateString() : "")),
+      el("div", { class: "attempt-result" }, resultText),
+      a.percent !== undefined ? el("div", { class: "meter" }, el("i", { style: "width:" + Math.max(0,Math.min(100,a.percent)) + "%" })) : null);
+  });
+  const streams = d.streams && d.streams.length ? el("section", { class: "card" },
+    el("h2", {}, "Performance by stream"),
+    ...d.streams.map(s => el("div", { style: "margin:15px 0" },
+      el("div", { class: "row" }, el("strong", {}, s.category), el("span", { class: "muted" }, s.avg_percent + "% average · best " + s.best_percent + "%")),
+      el("div", { class: "meter" }, el("i", { style: "width:" + Math.min(100, s.avg_percent) + "%" }))))) : null;
+  render(el("p", {}, el("button", { class: "ghost", onclick: showList }, "← Back to exams")),
+    el("h1", {}, "My profile"),
+    el("section", { class: "profile-hero" }, el("div", { class: "profile-avatar" }, initials || "ST"),
+      el("div", {}, el("div", { class: "profile-name" }, d.name), el("div", { class: "profile-contact" }, d.email), el("div", { class: "profile-contact" }, "Student ID: " + (d.student_id || "—")))),
+    el("section", { class: "profile-stat-grid" }, stat(o.attempts || 0, "Exams taken"), stat(o.avg_percent == null ? "—" : o.avg_percent + "%", "Average score"), stat(o.graded || 0, "Graded")),
+    streams,
+    el("section", { class: "card" }, el("h2", {}, "My exam history"),
+      attempts.length ? el("div", { class: "attempt-list" }, attempts) : el("p", { class: "muted" }, "No exams taken yet.")));
 }
 
 // ---------- result and leaderboard ----------
 function showResult(d) {
   const r = d.result || d;
+  rememberCompletedExam_(d.exam_id || (session && session.examId) || "");
   const backTop = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
   const parts = [backTop, el("h1", {}, d.already ? "Your result" : "Exam submitted")];
   if (d.title) parts.push(el("p", { class: "muted" }, d.title));
