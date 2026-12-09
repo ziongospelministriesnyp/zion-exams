@@ -1231,33 +1231,61 @@ async function submitExam(auto, reason) {
   }
 }
 
-// ---------- profile (name + email + phone, all required) ----------
+// ---------- profile (email OTP required before personal results are returned) ----------
 function showProfile() {
   applyTheme(S.theme);
   const saved = getSavedIdentity_();
   const name = el("input", { type: "text", id: "pn", autocomplete: "name", value: saved.name || "" });
   const email = el("input", { type: "email", id: "pe", autocomplete: "email", value: saved.email || "" });
   const phone = el("input", { type: "tel", id: "pp", autocomplete: "tel", inputmode: "tel", value: saved.phone || "" });
+  const code = el("input", { type: "text", id: "profile_otp", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", placeholder: "6-digit email code" });
   const msg = el("div", { class: "msg", role: "alert" });
-  const go = el("button", {}, "View my profile");
-  const load = async () => {
+  const send = el("button", { class: "ghost" }, "Send email OTP");
+  const verify = el("button", { class: "ghost", disabled: true }, "Verify OTP");
+  const go = el("button", { disabled: true }, "View my profile");
+  let verified = false, requestedEmail = "";
+  const emailValue = () => email.value.trim().toLowerCase();
+  function invalidate() { verified = false; requestedEmail = ""; verify.disabled = true; go.disabled = true; }
+  [name, email, phone].forEach(node => node.addEventListener("input", () => { if (verified || requestedEmail) invalidate(); }));
+  send.addEventListener("click", async () => {
+    msg.textContent = ""; send.disabled = true; verify.disabled = true; go.disabled = true; verified = false;
+    try {
+      if (!name.value.trim() || !emailValue() || !phone.value.trim()) throw new Error("Enter your full name, email and phone number first.");
+      const d = await api({ action: "send_otp", name: name.value.trim(), email: emailValue() });
+      if (!d.ok) throw new Error(d.error || "Could not send OTP.");
+      requestedEmail = emailValue(); verify.disabled = false; msg.className = "okmsg"; msg.textContent = d.message || "OTP sent. Check your email.";
+    } catch (e) { msg.className = "msg"; msg.textContent = e.message; }
+    finally { send.disabled = false; }
+  });
+  verify.addEventListener("click", async () => {
+    msg.textContent = ""; verify.disabled = true;
+    try {
+      if (!requestedEmail || requestedEmail !== emailValue()) throw new Error("Email changed. Request a new OTP.");
+      const d = await api({ action: "verify_otp", email: requestedEmail, code: code.value.trim() });
+      if (!d.ok) throw new Error(d.error || "OTP verification failed.");
+      verified = true; go.disabled = false; msg.className = "okmsg"; msg.textContent = "Email verified. Your profile can now be opened once.";
+    } catch (e) { msg.className = "msg"; msg.textContent = e.message; verify.disabled = false; }
+  });
+  go.addEventListener("click", async () => {
     msg.textContent = ""; go.disabled = true;
     try {
-      const identity = { name: name.value.trim(), email: email.value.trim().toLowerCase(), phone: phone.value.trim() };
+      if (!verified || requestedEmail !== emailValue()) throw new Error("Verify a fresh email OTP first.");
+      const identity = { name: name.value.trim(), email: emailValue(), phone: phone.value.trim() };
       const d = await api(Object.assign({ action: "profile" }, identity));
-      if (!d.ok) throw new Error(d.error);
+      if (!d.ok) throw new Error(d.error || "Could not load profile.");
       saveStudentIdentity_(Object.assign({}, identity, { student_id: d.student_id || saved.student_id || "" }));
-      drawProfile(d);
-    } catch (e) { msg.textContent = e.message; go.disabled = false; }
-  };
-  go.addEventListener("click", load);
+      verified = false; drawProfile(d);
+    } catch (e) { msg.className = "msg"; msg.textContent = e.message; go.disabled = !verified; }
+  });
   render(el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams")), el("h1", {}, "My profile"),
-    el("p", {}, saved.name ? "Your saved profile is filled in automatically on this device. You will not need to enter it again after refreshing." : "Enter the same name, email and phone number you used when registering. They will be saved on this device after successful verification."),
+    el("p", {}, "For privacy, verify the email address linked to your student account before viewing results."),
     el("section", { class: "card profile-form" },
       el("label", { class: "f", for: "pn" }, "Full name"), name,
       el("label", { class: "f", for: "pe" }, "Email"), email,
-      el("label", { class: "f", for: "pp" }, "Phone number"), phone, msg, el("p", {}, go)));
-  if (saved.name && saved.email && saved.phone) load();
+      el("label", { class: "f", for: "pp" }, "Phone number"), phone,
+      el("p", {}, send),
+      el("label", { class: "f", for: "profile_otp" }, "Email OTP"), code,
+      el("p", {}, verify), msg, el("p", {}, go)));
 }
 function drawProfile(d) {
   const o = d.overall || {};
