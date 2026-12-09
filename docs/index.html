@@ -433,7 +433,7 @@ function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); windo
 async function api(body) {
   if (API_URL.indexOf("PASTE_") === 0) throw new Error("Add your Apps Script Web App URL in index.html (API_URL), ending in /exec.");
   const q = encodeURIComponent(JSON.stringify(body));
-  const readOnlyActions = new Set(["home", "list_exams", "get_exam_list", "leaderboard", "get_leaderboard"]);
+  const readOnlyActions = new Set(["leaderboard"]);
    const sensitive = !readOnlyActions.has(String(body.action || ""));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
@@ -524,7 +524,7 @@ async function showList() {
   };
   let cached = null, renderedSignature = "";
   try {
-    const raw = localStorage.getItem("zion_home_payload_v3");
+    const raw = localStorage.getItem("zion_home_payload_v4");
     if (raw) { const c = JSON.parse(raw); if (c && c.payload && Date.now() - c.savedAt < 86400000) cached = c.payload; }
   } catch (e) {}
   if (cached && cached.ok) {
@@ -538,7 +538,7 @@ async function showList() {
     const d = await api({ action: "exams" });
     if (!d.ok) throw new Error(d.error);
     const freshSignature = JSON.stringify(d);
-    try { localStorage.setItem("zion_home_payload_v3", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
+    try { localStorage.setItem("zion_home_payload_v4", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
     // Do not re-render the whole app if the server response is identical to the
     // cached first paint. This removes the visible double-load / second animation.
     if (freshSignature !== renderedSignature) {
