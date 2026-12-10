@@ -327,6 +327,7 @@ const app = document.getElementById("app");
 const bar = document.getElementById("bar");
 let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, submitting = false, cat = "All";
 let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, avatars: [] };
+let HOME_EXAMS = [];
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
 let AUTH_STUDENT = null;
 function studentSessionToken_() { try { return localStorage.getItem(STUDENT_SESSION_KEY_) || ""; } catch (e) { return ""; } }
@@ -690,19 +691,68 @@ function draw(exams, head) {
   const cats = ["All", ...new Set(exams.flatMap(x => x.categories || []))];
   const chips = cats.length > 2 ? el("div", { class: "chips" }, cats.map(c => el("button", { class: c === cat ? "" : "ghost", onclick: () => { cat = c; draw(exams, head); } }, c))) : null;
   const shown = exams.filter(x => cat === "All" || (x.categories || []).includes(cat));
+  HOME_EXAMS = shown;
   const active = shown.filter(x => !x.window || x.window.state !== "closed");
-  const completed = shown.filter(x => x.window && x.window.state === "closed");
+  const closed = shown.filter(x => x.window && x.window.state === "closed");
   const primary = active.length ? active.map((x,i) => examCard(x, false, i)) : [el("p", { class: "muted" }, "No open or upcoming exams. Check closed exams below.")];
-  const completedBlock = completed.length ? el("div", { class: "completed-wrap" },
-    el("div", { class: "section-heading" }, el("h2", {}, "Closed exams"), el("span", { class: "tag" }, String(completed.length))),
-    ...completed.map((x,i) => examCard(x, true, i))) : null;
+  const closedBlock = el("div", { class: "completed-wrap" },
+    el("div", { class: "section-heading" }, el("h2", {}, "Closed exams"), el("span", { class: "tag" }, String(closed.length))),
+    ...(closed.length ? closed.map((x,i) => examCard(x, true, i)) : [el("p", { class: "muted" }, "No exams are closed right now.")]));
+  const personalCompletedBlock = (AUTH_STUDENT || AUTH_RESTORING)
+    ? el("section", { id: "home-completed-exams", class: "completed-wrap" },
+        el("div", { class: "section-heading" }, el("h2", {}, "Your completed exams")),
+        el("p", { class: "muted" }, "Loading your exam history…"))
+    : null;
   render(...head(), topRankerPanel(exams), chips,
-    el("div", { class: "section-heading" }, el("h2", {}, "All exams"), el("span", { class: "muted" }, String(active.length + completed.length) + " exams")),
-    ...primary, completedBlock,
+    el("div", { class: "section-heading" }, el("h2", {}, "All exams"), el("span", { class: "muted" }, String(active.length + closed.length) + " exams")),
+    ...primary, closedBlock, personalCompletedBlock,
     el("section", { id: "selected-home-leaderboards" },
       el("div", { class: "section-heading" }, el("h2", {}, "Selected leaderboards")),
       el("p", { class: "muted" }, "Loading selected leaderboards…")));
+  if (AUTH_STUDENT) loadHomeCompletedExams(shown);
   loadSelectedHomeLeaderboards(exams);
+}
+
+async function loadHomeCompletedExams(exams) {
+  const host = document.getElementById("home-completed-exams");
+  if (!host) return;
+  if (!AUTH_STUDENT) { host.remove(); return; }
+  const heading = el("div", { class: "section-heading" }, el("h2", {}, "Your completed exams"));
+  try {
+    const d = await api({ action: "profile" });
+    if (!host.isConnected || !AUTH_STUDENT) return;
+    if (!d.ok) throw new Error(d.error || "Could not load your exam history.");
+    const visibleIds = new Set((exams || []).map(x => String(x.exam_id)));
+    const attempts = (d.attempts || []).filter(a => visibleIds.has(String(a.exam_id)));
+    const cards = attempts.map(a => {
+      const resultText = a.grade !== undefined
+        ? a.final_score + " / " + a.total_marks + " marks · " + a.grade + (a.bonus > 0 ? " · +" + a.bonus + " bonus" : "")
+        : (a.status === "late" ? "Late submission · under review" : "Being graded");
+      const card = el("details", { class: "attempt-card attempt-collapsed" },
+        el("summary", { class: "attempt-summary" },
+          el("span", { class: "attempt-summary-info" },
+            el("span", { class: "attempt-title" }, a.title || a.exam_id || "Completed exam"),
+            el("span", { class: "attempt-summary-result" }, resultText)),
+          el("span", { class: "attempt-summary-side" },
+            badgeEl(a.badge),
+            el("span", { class: "attempt-toggle" }, "View details ▾"))),
+        el("div", { class: "attempt-details" },
+          el("div", { class: "attempt-meta" },
+            el("span", {}, a.roll_no ? "Roll no. " + a.roll_no : ""),
+            el("span", {}, (a.categories || []).join(", ")),
+            el("span", {}, a.date ? new Date(a.date).toLocaleDateString() : ""))));
+      card.addEventListener("toggle", () => {
+        const label = card.querySelector(".attempt-toggle");
+        if (label) label.textContent = card.open ? "Hide details ▴" : "View details ▾";
+      });
+      return card;
+    });
+    host.replaceChildren(heading,
+      attempts.length ? el("div", { class: "attempt-list" }, ...cards) : el("p", { class: "muted" }, "You have not completed any exams in this category yet."));
+  } catch (e) {
+    if (host.isConnected) host.replaceChildren(heading,
+      el("p", { class: "muted" }, "Your completed exams could not be loaded. Open My Profile to check your exam history."));
+  }
 }
 async function loadSelectedHomeLeaderboards(exams) {
   const host = document.getElementById("selected-home-leaderboards");
@@ -1700,11 +1750,16 @@ function adminEditor(key, cfg, slots) {
 function route() { if (location.hash === "#admin") showAdmin(); else showList(); }
 window.addEventListener("hashchange", route);
 route();
-restoreStudentSession_().then(() => {
+restoreStudentSession_().then(restored => {
   // The home page is already rendered. Update only the sign-in controls; do not
   // reload exams and leaderboards or restart their loading animations.
   AUTH_RESTORING = false;
   refreshHomeAuthControls_();
+  if (restored) loadHomeCompletedExams(HOME_EXAMS);
+  else {
+    const personalHistory = document.getElementById("home-completed-exams");
+    if (personalHistory) personalHistory.remove();
+  }
 });
 </script>
 
