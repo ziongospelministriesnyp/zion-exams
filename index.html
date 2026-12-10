@@ -717,6 +717,7 @@ async function showList() {
     const left = pos === "before_title" ? [av, title] : [title, pos === "after_title" ? av : null];
     const actions = [pos === "right_corner" ? av : null,
       deferredInstallPrompt ? el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app") : null,
+      contactButton_(),
       ...homeAuthControls_()];
     return [el("div", { class: "row home-header" },
       el("div", { class: "titlegrp" }, left),
