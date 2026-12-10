@@ -420,6 +420,56 @@ function el(tag, attrs, ...kids) {
   kids.flat().forEach(c => { if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : document.createTextNode(c)); });
   return e;
 }
+let zionViewKey = "home";
+const zionViewStack = [];
+
+function zionEnterView(key) {
+  if (key === zionViewKey) return;
+  // An active exam has its own explicit "Submit and go back?" safeguard.
+  // Do not retain a stale entry form behind the live exam.
+  if (key === "exam" || key === "result") {
+    zionViewStack.length = 0;
+  } else if (zionViewKey !== "exam" && app.childNodes.length) {
+    zionViewStack.push({ key: zionViewKey, nodes: Array.from(app.childNodes) });
+  }
+  zionViewKey = key;
+}
+
+function zionResetView(key) {
+  zionViewStack.length = 0;
+  zionViewKey = key;
+}
+
+function zionHandleAndroidBack() {
+  if (session && !session.finished) {
+    const examDialog = document.querySelector('.modal[aria-label="Submit and return to exams"]');
+    if (examDialog) examDialog.remove();
+    else confirmBackFromExam();
+    return "handled";
+  }
+
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+
+  if (zionViewStack.length) {
+    const previous = zionViewStack.pop();
+    zionViewKey = previous.key;
+    if (previous.nodes.length) {
+      app.replaceChildren(...previous.nodes);
+      window.scrollTo(0, 0);
+    } else {
+      showList();
+    }
+    return "handled";
+  }
+
+  if (zionViewKey !== "home") {
+    showList();
+    return "handled";
+  }
+  return "unhandled";
+}
+window.zionHandleAndroidBack = zionHandleAndroidBack;
+
 function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); window.scrollTo(0, 0); }
 
 // Keep small, read-only requests on GET. Mutating and identity-sensitive actions use POST.
@@ -503,6 +553,7 @@ function badgeEl(b) { return b ? el("span", { class: "badge " + b }, b === "gold
 
 // ---------- exam list ----------
 async function showList() {
+  zionResetView("home");
   stopTimer(); bar.hidden = true; session = null; window.onbeforeunload = null; disarmShield(); clearExamWatermark(); applyTheme(S.theme);
   const head = () => {
     const pos = (S.avatar || {}).position || "after_title", av = avatarsEl(S.avatars, S.avatar), title = el("h1", {}, S.title);
@@ -665,6 +716,7 @@ function examCard(x, completed, orderIndex) {
 
 // ---------- register / start ----------
 function showEntry(x, mode, note, roll) {
+  zionEnterView("entry:" + (x && x.exam_id || "unknown"));
   applyTheme(themeOf(x));
   const w = x.window || { state: "open" };
   const asks = Array.isArray(x.start_fields) && x.start_fields.length ? x.start_fields : ["student_id"];
@@ -726,6 +778,7 @@ function showEntry(x, mode, note, roll) {
 
 // ---------- one-time student registration with email OTP ----------
 function showStudentRegistration() {
+  zionEnterView("registration");
   applyTheme(S.theme);
   const name = el("input", { type: "text", id: "reg_name", autocomplete: "name" });
   const email = el("input", { type: "email", id: "reg_email", autocomplete: "email" });
@@ -825,6 +878,7 @@ function showStudentRegistration() {
 
 // ---------- taking the exam ----------
 function beginExam(d) {
+  zionEnterView("exam");
   submitting = false; stopTimer();
   const timed = d.duration_min > 0;
   session = {
@@ -1273,6 +1327,7 @@ async function submitExam(auto, reason) {
 
 // ---------- profile (name + email + phone, all required) ----------
 function showProfile() {
+  zionEnterView("profile");
   applyTheme(S.theme);
   const saved = getSavedIdentity_();
   const name = el("input", { type: "text", id: "pn", autocomplete: "name", value: saved.name || "" });
@@ -1330,6 +1385,7 @@ function drawProfile(d) {
 
 // ---------- result and leaderboard ----------
 function showResult(d) {
+  zionResetView("result");
   const r = d.result || d;
   rememberCompletedExam_(d.exam_id || (session && session.examId) || "");
   const backTop = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
@@ -1382,6 +1438,7 @@ function leaderboardCard(lb, title) {
 
 
 async function showLeaderboard(x) {
+  zionEnterView("leaderboard:" + (x && x.exam_id || "unknown"));
   const back = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
   render(back, el("h1", {}, x.title), el("p", {}, "Loading leaderboard…"));
   try {
@@ -1395,6 +1452,7 @@ async function showLeaderboard(x) {
 
 // ---------- admin: upload pictures from your computer ----------
 function showAdmin() {
+  zionEnterView("admin");
   applyTheme(S.theme);
   const key = el("input", { type: "password", id: "akey", autocomplete: "off" });
   const msg = el("div", { class: "msg", role: "alert" });
