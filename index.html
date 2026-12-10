@@ -327,7 +327,7 @@ html.capture-suspected #curtain{display:flex!important}
 @media(max-width:650px){
   .home-header .titlegrp h1{font-size:1.58rem;letter-spacing:-.035em}
 }
-.contact-button{white-space:nowrap}
+.home-header{position:relative;padding-right:76px}.contact-button{position:absolute;top:0;right:0;white-space:nowrap;padding:4px 9px;font-size:.78rem;line-height:1.2;border-width:1px;border-radius:6px}
 .contact-modal .contact-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px}
 .contact-modal .contact-actions a{display:inline-flex;align-items:center;justify-content:center;min-width:124px;text-decoration:none}
 .contact-modal .contact-close{margin-top:16px}
@@ -702,7 +702,6 @@ function refreshHomeAuthControls_() {
   const actions = [
     pos === "right_corner" ? avatarsEl(S.avatars, S.avatar) : null,
     deferredInstallPrompt ? el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app") : null,
-    contactButton_(),
     ...homeAuthControls_()
   ];
   host.replaceChildren(...actions.filter(Boolean));
@@ -717,11 +716,11 @@ async function showList() {
     const left = pos === "before_title" ? [av, title] : [title, pos === "after_title" ? av : null];
     const actions = [pos === "right_corner" ? av : null,
       deferredInstallPrompt ? el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app") : null,
-      contactButton_(),
       ...homeAuthControls_()];
     return [el("div", { class: "row home-header" },
       el("div", { class: "titlegrp" }, left),
-      el("div", { class: "btns home-actions" }, actions)),
+      el("div", { class: "btns home-actions" }, actions),
+      contactButton_()),
       el("p", { class: "muted" }, S.subtitle)];
   };
   let cached = null, renderedSignature = "";
