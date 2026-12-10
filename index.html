@@ -331,6 +331,30 @@ html.capture-suspected #curtain{display:flex!important}
 .contact-modal .contact-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px}
 .contact-modal .contact-actions a{display:inline-flex;align-items:center;justify-content:center;min-width:124px;text-decoration:none}
 .contact-modal .contact-close{margin-top:16px}
+
+/* Keep long student names and account controls inside their boxes. */
+.home-header .home-actions{min-width:0;max-width:100%}
+.home-header .home-actions .tag{
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
+.home-header .home-actions>button{
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.profile-hero>div:last-child{flex:1 1 0;min-width:0}
+.profile-name,.profile-contact{
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
+
 </style>
 </head>
 <body>
