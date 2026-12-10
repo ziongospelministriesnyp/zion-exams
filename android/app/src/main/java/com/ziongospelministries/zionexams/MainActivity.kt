@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.webkit.PermissionRequest
 import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
@@ -28,6 +30,7 @@ class MainActivity : Activity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var backHandling = false
     private var lastHomeBackPressedAt = 0L
+    private var backInvokedCallback: OnBackInvokedCallback? = null
 
     companion object {
         private const val APP_URL = "https://ziongospelministriesnyp.github.io/zion-exams/"
@@ -273,6 +276,16 @@ class MainActivity : Activity() {
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) root.requestApplyInsets()
 
+        // Android 13+ delivers system Back through OnBackInvokedDispatcher.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val callback = OnBackInvokedCallback { handleBackPress() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                callback
+            )
+            backInvokedCallback = callback
+        }
+
         if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
             // Restored the current page.
         } else {
@@ -298,22 +311,32 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+        // Android 13+ uses the registered OnBackInvokedCallback above.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            handleBackPress()
+        }
+    }
+
+    private fun handleBackPress() {
         if (!::webView.isInitialized || backHandling) return
         backHandling = true
 
-        // Let the single-page exam app restore its previous screen first.
-        // During an active exam it shows the existing submit/continue safeguard.
+        // Restore the previous app screen first; an active exam keeps its safeguard.
         webView.evaluateJavascript(
             "(function(){return typeof window.zionHandleAndroidBack === 'function' ? window.zionHandleAndroidBack() : 'unhandled';})()"
         ) { result ->
             backHandling = false
             if (result == "\"home\"") {
                 handleHomeBackPress()
-            } else if (result != "\"handled\"") {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    handleHomeBackPress()
+            } else {
+                // Any in-app navigation resets the double-Back exit timer.
+                lastHomeBackPressedAt = 0L
+                if (result != "\"handled\"") {
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        handleHomeBackPress()
+                    }
                 }
             }
         }
@@ -330,6 +353,12 @@ class MainActivity : Activity() {
         }
     }
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backInvokedCallback?.let {
+                onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
+            }
+            backInvokedCallback = null
+        }
         if (::webView.isInitialized) {
             fileChooserCallback?.onReceiveValue(null)
             fileChooserCallback = null
