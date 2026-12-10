@@ -23,6 +23,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.net.http.SslError
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.Toast
 
 class MainActivity : Activity() {
