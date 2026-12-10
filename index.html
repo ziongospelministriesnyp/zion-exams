@@ -663,7 +663,7 @@ function refreshHomeAuthControls_() {
 }
 
 // ---------- exam list ----------
-async function showList() {
+async function showList(forceRefresh) {
   zionResetView("home");
   stopTimer(); bar.hidden = true; session = null; window.onbeforeunload = null; disarmShield(); clearExamWatermark(); applyTheme(S.theme);
   const head = () => {
@@ -696,7 +696,7 @@ async function showList() {
     try { localStorage.setItem("zion_home_payload_v5", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
     // Do not re-render the whole app if the server response is identical to the
     // cached first paint. This removes the visible double-load / second animation.
-    if (freshSignature !== renderedSignature) {
+    if (forceRefresh || freshSignature !== renderedSignature) {
       if (d.settings) { S = d.settings; document.title = S.title; applyTheme(S.theme); }
       draw(d.exams, head);
       renderedSignature = freshSignature;
@@ -756,7 +756,7 @@ function draw(exams, head) {
     ...primary);
   const closedBlock = el("section", { id: "home-closed-exams", class: "completed-wrap" },
     el("div", { class: "section-heading" }, el("h2", {}, "Closed exams"), el("span", { class: "tag" }, String(closed.length))),
-    ...(closed.length ? closed.map((x,i) => examCard(x, true, i)) : [el("p", { class: "muted" }, "No exams are closed right now.")]));
+    ...(closed.length ? closed.map((x,i) => examCard(x, false, i)) : [el("p", { class: "muted" }, "No exams are closed right now.")]));
   const personalCompletedBlock = (AUTH_STUDENT || AUTH_RESTORING)
     ? el("section", { id: "home-completed-exams", class: "completed-wrap" },
         el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams")),
@@ -816,7 +816,7 @@ async function loadHomeCompletedExams(exams) {
       el("h2", {}, "Closed exams"),
       el("span", { class: "tag" }, String(closed.length)));
     closedHost.replaceChildren(closedHeading,
-      ...(closed.length ? closed.map((item,i) => examCard(item.exam, true, i, item.used + 1, item.used, item.limit))
+      ...(closed.length ? closed.map((item,i) => examCard(item.exam, false, i, item.used + 1, item.used, item.limit))
         : [el("p", { class: "muted" }, "No exams are closed right now.")]));
 
     completedHost.replaceChildren(heading,
@@ -893,7 +893,7 @@ function examCard(x, completed, orderIndex, attemptNumber, attemptsUsed, attempt
       el("div", { class: "btns" }, x.categories.map(c => el("span", { class: "tag" }, c)),
         wt ? el("span", { class: "tag" + (w.state === "open" ? "" : " req") }, wt) : null)),
     el("div", { class: "exam-actions" },
-      el("button", { onclick: () => showEntry(x, "start") }, completed ? "View result" : attemptLabel ? "Start " + attemptLabel : "Open exam"),
+      el("button", { disabled: !completed && w.state === "closed", onclick: () => showEntry(x, "start") }, completed ? "View result" : w.state === "closed" ? "Exam closed" : attemptLabel ? "Start " + attemptLabel : "Open exam"),
       el("button", { class: "ghost", onclick: () => showLeaderboard(x) }, "Leaderboard")));
   if (completed) {
     const wrap = el("details", { class: "card exam-card completed completed-collapsed", style: "--card-order:" + (orderIndex || 0) },
@@ -1926,7 +1926,7 @@ window.addEventListener("online", () => {
     var dy=t?t.clientY-startY:0,dx=t?t.clientX-startX:0;
     if(Math.abs(dx)<Math.abs(dy)&&dy>=88&&onHome()&&!busy){
       busy=true;indicator.textContent="Refreshing…";indicator.classList.add("visible");
-      Promise.resolve(typeof showList==="function"?showList():null).catch(function(err){console.warn("Pull-to-refresh failed:",err);}).finally(function(){
+      Promise.resolve(typeof showList==="function"?showList(true):null).catch(function(err){console.warn("Pull-to-refresh failed:",err);}).finally(function(){
         busy=false;indicator.textContent="Updated";
         window.setTimeout(function(){indicator.classList.remove("visible");},650);
       });
