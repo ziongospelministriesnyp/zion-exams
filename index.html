@@ -355,6 +355,48 @@ html.capture-suspected #curtain{display:flex!important}
   word-break:break-word;
 }
 
+
+/* Mobile account controls: readable single-line labels in a full-width grid. */
+@media(max-width:650px){
+  .home-header .home-actions{
+    flex:0 0 calc(100% + 76px);
+    width:calc(100% + 76px);
+    max-width:none;
+    margin-right:-76px;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  .home-header .home-actions .tag{
+    display:block;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+  }
+  .home-header .home-actions>button{
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    padding:9px 7px;
+    font-size:13px;
+    line-height:1.25;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    overflow-wrap:normal;
+    word-break:normal;
+  }
+}
+@media(max-width:360px){
+  .home-header .home-actions>button{
+    padding:8px 4px;
+    font-size:12px;
+  }
+}
+
 </style>
 </head>
 <body>
