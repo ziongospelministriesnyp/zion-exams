@@ -257,7 +257,13 @@ class MainActivity : Activity() {
                 val safeInsets = insets.getInsets(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                 )
-                view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
+                val extraTopSpace = (16 * resources.displayMetrics.density).toInt()
+                view.setPadding(
+                    safeInsets.left,
+                    safeInsets.top + extraTopSpace,
+                    safeInsets.right,
+                    safeInsets.bottom
+                )
                 insets
             }
         } else {
