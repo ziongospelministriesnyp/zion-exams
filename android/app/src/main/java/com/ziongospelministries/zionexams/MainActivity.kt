@@ -242,33 +242,67 @@ class MainActivity : Activity() {
             ): Boolean = false
         }
 
-        // Respect status-bar, camera cutout and navigation-bar insets.
-        // Android 15 enforces edge-to-edge for apps targeting SDK 35, so place
-        // the WebView inside a padded root instead of letting it sit under system UI.
+        // Keep the WebView clear of Android's status bar, display cutout and
+        // navigation area. Dedicated spacers preserve the current top/bottom
+        // breathing room while keeping system UI outside the WebView.
         val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(20, 33, 61))
+        }
+        val topSystemSpace = View(this).apply {
             setBackgroundColor(Color.rgb(15, 107, 99))
+        }
+        val bottomSystemSpace = View(this).apply {
+            setBackgroundColor(Color.rgb(20, 33, 61))
+        }
+        val appColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                topSystemSpace,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (16 * resources.displayMetrics.density).toInt()
+                )
+            )
             addView(
                 webView,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            )
+            addView(
+                bottomSystemSpace,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (12 * resources.displayMetrics.density).toInt()
                 )
             )
         }
+        root.addView(
+            appColumn,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
-            root.setOnApplyWindowInsetsListener { view, insets ->
+            root.setOnApplyWindowInsetsListener { _, insets ->
                 val safeInsets = insets.getInsets(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                 )
-                val extraTopSpace = (16 * resources.displayMetrics.density).toInt()
-                val extraBottomSpace = (12 * resources.displayMetrics.density).toInt()
-                view.setPadding(
-                    safeInsets.left,
-                    safeInsets.top + extraTopSpace,
-                    safeInsets.right,
-                    safeInsets.bottom + extraBottomSpace
-                )
+                val density = resources.displayMetrics.density
+                topSystemSpace.layoutParams = topSystemSpace.layoutParams.apply {
+                    height = safeInsets.top + (16 * density).toInt()
+                }
+                bottomSystemSpace.layoutParams = bottomSystemSpace.layoutParams.apply {
+                    height = safeInsets.bottom + (12 * density).toInt()
+                }
+                // Keep content clear of camera/display cutouts in landscape too.
+                appColumn.setPadding(safeInsets.left, 0, safeInsets.right, 0)
+                appColumn.requestLayout()
                 insets
             }
         } else {
