@@ -32,6 +32,77 @@ class MainActivity : Activity() {
         private const val APP_URL = "https://ziongospelministriesnyp.github.io/zion-exams/"
         private const val APP_HOST = "ziongospelministriesnyp.github.io"
         private const val FILE_CHOOSER_REQUEST = 4107
+
+        // Compatibility for the currently published website version, which does not
+        // yet expose its own in-app Back handler. This wraps only the main app renderer.
+        private const val ANDROID_BACK_SHIM = """
+            (function () {
+              if (typeof window.zionHandleAndroidBack === "function") return;
+              var app = document.getElementById("app");
+              if (!app || app.__zionAndroidBackShim) return;
+              app.__zionAndroidBackShim = true;
+
+              var stack = [];
+              var restoring = false;
+              function viewKey() {
+                var bar = document.getElementById("bar");
+                if (bar && !bar.hidden) return "exam";
+                if (app.querySelector(".home-header")) return "home";
+                var heading = app.querySelector("h1");
+                var title = heading ? heading.textContent.trim() : "";
+                if (app.querySelector(".meta")) return "entry:" + title;
+                if (title === "My profile") return "profile";
+                if (title === "Admin") return "admin";
+                if (title === "Exam submitted" || title === "Your result") return "result";
+                return title ? "page:" + title : "page";
+              }
+
+              var current = viewKey();
+              var nativeReplace = app.replaceChildren.bind(app);
+              app.replaceChildren = function () {
+                var previousNodes = Array.prototype.slice.call(app.childNodes);
+                var previousKey = current;
+                var result = nativeReplace.apply(app, arguments);
+                var nextKey = viewKey();
+                if (restoring) {
+                  current = nextKey;
+                  return result;
+                }
+                if (nextKey === "home" || nextKey === "exam" || nextKey === "result") {
+                  stack.length = 0;
+                } else if (previousNodes.length && nextKey !== previousKey) {
+                  stack.push({ key: previousKey, nodes: previousNodes });
+                }
+                current = nextKey;
+                return result;
+              };
+
+              window.zionHandleAndroidBack = function () {
+                var bar = document.getElementById("bar");
+                if (bar && !bar.hidden) {
+                  var dialog = document.querySelector('.modal[aria-label="Submit and return to exams"]');
+                  if (dialog) dialog.remove();
+                  else if (typeof window.confirmBackFromExam === "function") window.confirmBackFromExam();
+                  return "handled";
+                }
+
+                if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+                if (stack.length) {
+                  var previous = stack.pop();
+                  restoring = true;
+                  app.replaceChildren.apply(app, previous.nodes);
+                  restoring = false;
+                  current = previous.key;
+                  return "handled";
+                }
+                if (current !== "home") {
+                  if (typeof window.showList === "function") window.showList();
+                  return "handled";
+                }
+                return "home";
+              };
+            })();
+        """.trimIndent()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -79,6 +150,11 @@ class MainActivity : Activity() {
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                view.evaluateJavascript(ANDROID_BACK_SHIM, null)
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest
