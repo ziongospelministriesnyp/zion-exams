@@ -304,6 +304,21 @@ html.capture-suspected #curtain{display:flex!important}
 }
 @media(prefers-reduced-motion:reduce){#app,.q,button[data-sfx="start"]{animation:none!important}}
 
+
+/* Refined homepage brand title */
+.home-header .titlegrp h1{
+  font-family:"Trebuchet MS","Segoe UI",sans-serif;
+  font-size:2.18rem;
+  font-weight:900;
+  letter-spacing:-.045em;
+  line-height:1.08;
+  text-transform:uppercase;
+  color:var(--accent);
+  text-shadow:0 2px 0 rgba(15,107,99,.08);
+}
+@media(max-width:650px){
+  .home-header .titlegrp h1{font-size:1.58rem;letter-spacing:-.035em}
+}
 </style>
 </head>
 <body>
@@ -797,8 +812,8 @@ async function loadHomeCompletedExams(exams) {
       const rawLimit = Number(x.max_attempts);
       const limit = Number.isFinite(rawLimit) ? rawLimit : 1;
       const exhausted = limit > 0 && used >= limit;
-      if (exhausted) completed.push({ exam: x, used, limit });
-      else if (examWindowClosed_(x)) closed.push({ exam: x, used, limit });
+      // A date-expired exam is completed for this student even if attempts remained.
+      if (exhausted || examWindowClosed_(x)) completed.push({ exam: x, used, limit });
       else all.push({ exam: x, used, limit });
     });
 
@@ -812,13 +827,15 @@ async function loadHomeCompletedExams(exams) {
     const closedHeading = el("div", { class: "section-heading" },
       el("h2", {}, "Closed exams"),
       el("span", { class: "tag" }, String(closed.length)));
+    // Date-expired exams now live in the student's Completed Exams section.
+    // Keep the old section mounted for stable refresh handling, but hide it here.
+    closedHost.hidden = true;
     closedHost.replaceChildren(closedHeading,
-      ...(closed.length ? closed.map((item,i) => examCard(item.exam, false, i, item.used + 1, item.used, item.limit))
-        : [el("p", { class: "muted" }, "No exams are closed right now.")]));
+      el("p", { class: "muted" }, "Expired exams are shown under Completed Exams."));
 
     completedHost.replaceChildren(heading,
       ...(completed.length ? completed.map((item,i) => examCard(item.exam, true, i, null, item.used, item.limit))
-        : [el("p", { class: "muted" }, "You have not used all attempts for any exam yet.")]));
+        : [el("p", { class: "muted" }, "No completed or expired exams yet.")]));
   } catch (e) {
     if (completedHost.isConnected) completedHost.replaceChildren(heading,
       el("p", { class: "muted" }, "Your attempt limits could not be checked. The exam list has not been changed. Open My Profile or try again."));
@@ -870,6 +887,27 @@ async function loadSelectedHomeLeaderboards(exams) {
   }));
 }
 
+async function viewExamResult_(x) {
+  zionEnterView("result-loading:" + (x && x.exam_id || "unknown"));
+  applyTheme(themeOf(x));
+  const back = el("p", {}, el("button", { class: "ghost", onclick: showList }, "← Back to exams"));
+  render(back, el("h1", {}, x.title),
+    el("div", { class: "loading-msg" }, el("span", { class: "inline-spinner" }), " Loading your submitted result…"));
+  try {
+    // Read-only result lookup: never call the start action from a result button.
+    const d = await api({ action: "result", exam_id: x.exam_id });
+    if (!d.ok) throw new Error(d.error || "No submitted result was found for this exam.");
+    showResult(d);
+  } catch (e) {
+    render(back, el("h1", {}, x.title),
+      el("section", { class: "card" },
+        el("h2", {}, "Result not available"),
+        el("p", { class: "muted" }, e.message || "No submitted attempt was found for this exam."),
+        el("p", {}, "You can view a result here only after submitting this exam."),
+        el("p", {}, el("button", { class: "ghost", onclick: showProfile }, "Open my profile"))));
+  }
+}
+
 function examCard(x, completed, orderIndex, attemptNumber, attemptsUsed, attemptLimit) {
   const w = x.window || { state: "open" };
   const wt = w.state === "upcoming" ? "Opens " + fmtDay(w.from) : w.state === "closed" ? "Closed" : (w.until ? "Open until " + fmtDay(w.until) : null);
@@ -890,7 +928,7 @@ function examCard(x, completed, orderIndex, attemptNumber, attemptsUsed, attempt
       el("div", { class: "btns" }, x.categories.map(c => el("span", { class: "tag" }, c)),
         wt ? el("span", { class: "tag" + (w.state === "open" ? "" : " req") }, wt) : null)),
     el("div", { class: "exam-actions" },
-      el("button", { disabled: !completed && examWindowClosed_(x), onclick: () => showEntry(x, "start") }, completed ? "View result" : examWindowClosed_(x) ? "Exam closed" : attemptLabel ? "Start " + attemptLabel : "Open exam"),
+      el("button", { disabled: !completed && examWindowClosed_(x), onclick: () => completed ? viewExamResult_(x) : showEntry(x, "start") }, completed ? "View my result" : examWindowClosed_(x) ? "Exam closed" : attemptLabel ? "Start " + attemptLabel : "Open exam"),
       el("button", { class: "ghost", onclick: () => showLeaderboard(x) }, "Leaderboard")));
   if (completed) {
     const wrap = el("details", { class: "card exam-card completed completed-collapsed", style: "--card-order:" + (orderIndex || 0) },
