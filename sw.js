@@ -1,6 +1,6 @@
 "use strict";
 const CACHE_PREFIX = "zion-exams-";
-const SHELL_CACHE = CACHE_PREFIX + "shell-v7";
+const SHELL_CACHE = CACHE_PREFIX + "shell-v8";
 const SCOPE_URL = self.registration.scope;
 const APP_URL = new URL("./", SCOPE_URL).href;
 const ICON_URL = new URL("icons/zion-mark.svg", SCOPE_URL).href;
