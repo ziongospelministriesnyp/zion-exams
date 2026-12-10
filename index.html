@@ -176,11 +176,18 @@ select,input,textarea{min-height:46px;border-radius:12px}
 .profile-stat{min-width:0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 12px;box-shadow:0 5px 18px rgba(18,32,56,.045)}
 .profile-stat .big{font-size:1.35rem;line-height:1.2;overflow-wrap:anywhere}
 .profile-stat .muted{font-size:.8rem;margin-top:5px}
-.attempt-list{display:grid;gap:10px}
-.attempt-card{border:1px solid var(--line);background:#fff;border-radius:15px;padding:14px;box-shadow:0 5px 16px rgba(18,32,56,.04)}
-.attempt-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.attempt-list{display:grid;gap:8px}
+.attempt-card{border:1px solid var(--line);background:#fff;border-radius:13px;box-shadow:0 4px 14px rgba(18,32,56,.035);overflow:hidden}
+.attempt-summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;cursor:pointer}
+.attempt-summary::-webkit-details-marker{display:none}
+.attempt-summary-info{display:grid;gap:4px;min-width:0}
 .attempt-title{font-weight:800;overflow-wrap:anywhere}
-.attempt-meta{display:flex;flex-wrap:wrap;gap:7px 12px;color:var(--muted);font-size:.84rem;margin-top:6px}
+.attempt-summary-result{font-size:.84rem;color:var(--muted);font-weight:700}
+.attempt-summary-side{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.attempt-toggle{font-size:.78rem;color:var(--accent);white-space:nowrap;font-weight:800}
+.attempt-collapsed[open] .attempt-summary{margin:0 14px;padding-left:0;padding-right:0;border-bottom:1px solid var(--line)}
+.attempt-details{padding:0 14px 14px}
+.attempt-meta{display:flex;flex-wrap:wrap;gap:7px 12px;color:var(--muted);font-size:.84rem;margin-top:10px}
 .attempt-result{margin-top:10px;font-weight:800}
 .profile-form .f{display:block;margin:12px 0 6px}
 /* Motion: visible, but transform/opacity only to avoid slowing low-end phones */
@@ -1361,11 +1368,25 @@ function drawProfile(d) {
     const resultText = a.grade !== undefined
       ? a.final_score + " / " + a.total_marks + " marks · " + a.grade + (a.bonus > 0 ? " · +" + a.bonus + " bonus" : "")
       : (a.status === "late" ? "Late submission · under review" : "Being graded");
-    return el("article", { class: "attempt-card" },
-      el("div", { class: "attempt-title-row" }, el("div", { class: "attempt-title" }, a.title), badgeEl(a.badge)),
-      el("div", { class: "attempt-meta" }, el("span", {}, a.roll_no ? "Roll no. " + a.roll_no : ""), el("span", {}, (a.categories || []).join(", ")), el("span", {}, a.date ? new Date(a.date).toLocaleDateString() : "")),
-      el("div", { class: "attempt-result" }, resultText),
-      a.percent !== undefined ? el("div", { class: "meter" }, el("i", { style: "width:" + Math.max(0,Math.min(100,a.percent)) + "%" })) : null);
+    const card = el("details", { class: "attempt-card attempt-collapsed" },
+      el("summary", { class: "attempt-summary" },
+        el("span", { class: "attempt-summary-info" },
+          el("span", { class: "attempt-title" }, a.title),
+          el("span", { class: "attempt-summary-result" }, resultText)),
+        el("span", { class: "attempt-summary-side" },
+          badgeEl(a.badge),
+          el("span", { class: "attempt-toggle" }, "View details ▾"))),
+      el("div", { class: "attempt-details" },
+        el("div", { class: "attempt-meta" },
+          el("span", {}, a.roll_no ? "Roll no. " + a.roll_no : ""),
+          el("span", {}, (a.categories || []).join(", ")),
+          el("span", {}, a.date ? new Date(a.date).toLocaleDateString() : "")),
+        a.percent !== undefined ? el("div", { class: "meter" }, el("i", { style: "width:" + Math.max(0,Math.min(100,a.percent)) + "%" })) : null));
+    card.addEventListener("toggle", () => {
+      const label = card.querySelector(".attempt-toggle");
+      if (label) label.textContent = card.open ? "Hide details ▴" : "View details ▾";
+    });
+    return card;
   });
   const streams = d.streams && d.streams.length ? el("section", { class: "card" },
     el("h2", {}, "Performance by stream"),
