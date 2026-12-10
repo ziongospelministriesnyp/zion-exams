@@ -11,7 +11,6 @@
 <link rel="icon" type="image/svg+xml" href="./icons/zion-mark.svg">
 <link rel="apple-touch-icon" href="./icons/zion-mark.svg">
 <meta name="description" content="ZION EXAMS — online examinations by Zion Gospel Ministries.">
-<meta name="zion-app-version" content="2026.12.11.1">
 <title>ZION EXAMS</title>
 <style>
 :root{--ink:#14213d;--muted:#566079;--bg:#f2f5fa;--card:#fff;--line:#d5dbe8;--accent:#0f6b63;--accent-d:var(--accent);--tint:color-mix(in srgb,var(--accent) 12%,#fff);--pageink:#14213d;--onaccent:#fff;--warn:#b42318;--warn-bg:#fdecea;--ok:#157347;color-scheme:light}
@@ -328,6 +327,10 @@ html.capture-suspected #curtain{display:flex!important}
 @media(max-width:650px){
   .home-header .titlegrp h1{font-size:1.58rem;letter-spacing:-.035em}
 }
+.contact-button{white-space:nowrap}
+.contact-modal .contact-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.contact-modal .contact-actions a{display:inline-flex;align-items:center;justify-content:center;min-width:124px;text-decoration:none}
+.contact-modal .contact-close{margin-top:16px}
 </style>
 </head>
 <body>
@@ -353,9 +356,6 @@ const bar = document.getElementById("bar");
 let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, submitting = false, cat = "All";
 let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, avatars: [] };
 let HOME_EXAMS = [];
-let HOME_SOURCE_EXAMS_ = [];
-let HOME_HEAD_RENDERER_ = null;
-let HOME_EXPIRY_TIMER_ = null;
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
 let AUTH_STUDENT = null;
 let AUTH_OFFLINE_SESSION = false;
@@ -652,7 +652,6 @@ function clearExamWatermark() { setExamWatermark(""); }
 
 function badgeEl(b) { return b ? el("span", { class: "badge " + b }, b === "gold" ? "Gold badge" : "Silver badge") : null; }
 
-
 function contactButton_() {
   return el("button", { class: "ghost contact-button", onclick: showContactOptions_ }, "Contact");
 }
@@ -662,7 +661,7 @@ function showContactOptions_() {
   let dialog;
   const actions = valid ? el("div", { class: "contact-actions" },
     el("a", { class: "btn", href: "tel:+" + digits }, "Call"),
-    el("a", { class: "btn", href: "https://wa.me/" + digits + "?text=" + encodeURIComponent("Hello, I need help with ZION EXAMS."), target: "_blank", rel: "noopener noreferrer" }, "WhatsApp message"))
+    el("a", { class: "btn", href: "https://wa.me/" + digits, target: "_blank", rel: "noopener noreferrer" }, "WhatsApp message"))
     : el("p", { class: "msg" }, "The contact number has not been set yet. Please contact the exam administrator.");
   dialog = el("div", { class: "modal contact-modal", role: "dialog", "aria-modal": "true", "aria-label": "Contact ZION EXAMS" },
     el("div", { class: "modalbox" },
@@ -673,6 +672,8 @@ function showContactOptions_() {
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.remove(); });
   document.body.append(dialog);
 }
+
+
 function homeAuthControls_() {
   if (AUTH_RESTORING) {
     // Render the returning-student shell immediately; server verification continues
@@ -716,7 +717,6 @@ async function showList() {
     const left = pos === "before_title" ? [av, title] : [title, pos === "after_title" ? av : null];
     const actions = [pos === "right_corner" ? av : null,
       deferredInstallPrompt ? el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app") : null,
-      contactButton_(),
       ...homeAuthControls_()];
     return [el("div", { class: "row home-header" },
       el("div", { class: "titlegrp" }, left),
@@ -758,7 +758,7 @@ function topRankerPanel(exams) {
   const select = el("select", { class: "topper-select", "aria-label": "Choose exam for first ranker" },
     exams.map(x => el("option", { value: x.exam_id }, x.title)));
   select.value = initial.exam_id;
-  const name = el("div", { class: "topper-name student-name-highlight", "aria-live": "polite" });
+  const name = el("div", { class: "topper-name", "aria-live": "polite" });
   const score = el("div", { class: "topper-score", "aria-live": "polite" });
   const update = x => {
     const t = x && x.top_ranker;
@@ -781,41 +781,14 @@ function topRankerPanel(exams) {
       el("div", { class: "topper-crown", "aria-hidden": "true" }, "🏆")),
     el("label", { class: "topper-label" }, "Choose exam"), select);
 }
-function examWindowState_(exam) {
-  const w = (exam && exam.window) || {};
-  const now = Date.now();
-  const from = Number(w.from), until = Number(w.until);
-  if (w.state === "closed") return "closed";
-  if (Number.isFinite(from) && from > 0 && now < from) return "upcoming";
-  if (Number.isFinite(until) && until > 0 && now >= until) return "closed";
-  if (w.state === "upcoming" && !(Number.isFinite(from) && from > 0)) return "upcoming";
-  return "open";
-}
 function examWindowClosed_(exam) {
-  return examWindowState_(exam) === "closed";
-}
-function homeExpiryFingerprint_(exams) {
-  return (exams || []).map(x => String(x.exam_id) + ":" + examWindowState_(x)).join("|");
-}
-function scheduleHomeExpiryRefresh_() {
-  if (HOME_EXPIRY_TIMER_) clearInterval(HOME_EXPIRY_TIMER_);
-  let previous = homeExpiryFingerprint_(HOME_SOURCE_EXAMS_);
-  HOME_EXPIRY_TIMER_ = setInterval(() => {
-    if (zionViewKey !== "home") {
-      clearInterval(HOME_EXPIRY_TIMER_);
-      HOME_EXPIRY_TIMER_ = null;
-      return;
-    }
-    const next = homeExpiryFingerprint_(HOME_SOURCE_EXAMS_);
-    if (next !== previous) {
-      previous = next;
-      draw(HOME_SOURCE_EXAMS_.slice(), HOME_HEAD_RENDERER_);
-    }
-  }, 15000);
+  const w = (exam && exam.window) || {};
+  const end = Number(w.until);
+  // Use the exact configured end timestamp when available, rather than a stale
+  // state value captured when the exam list was last fetched.
+  return (Number.isFinite(end) && end > 0 && end <= Date.now()) || w.state === "closed";
 }
 function draw(exams, head) {
-  HOME_SOURCE_EXAMS_ = (exams || []).slice();
-  HOME_HEAD_RENDERER_ = head;
   exams = (exams || []).slice().sort((a,b) => (Number(a.display_order) || 999999) - (Number(b.display_order) || 999999));
   const cats = ["All", ...new Set(exams.flatMap(x => x.categories || []))];
   const chips = cats.length > 2 ? el("div", { class: "chips" }, cats.map(c => el("button", { class: c === cat ? "" : "ghost", onclick: () => { cat = c; draw(exams, head); } }, c))) : null;
@@ -842,7 +815,6 @@ function draw(exams, head) {
       el("p", { class: "muted" }, "Loading selected leaderboards…")));
   if (AUTH_STUDENT) loadHomeCompletedExams(shown);
   loadSelectedHomeLeaderboards(exams);
-  scheduleHomeExpiryRefresh_();
 }
 
 async function loadHomeCompletedExams(exams) {
@@ -971,8 +943,7 @@ async function viewExamResult_(x) {
 
 function examCard(x, completed, orderIndex, attemptNumber, attemptsUsed, attemptLimit) {
   const w = x.window || { state: "open" };
-  const currentState = examWindowState_(x);
-  const wt = currentState === "upcoming" ? "Opens " + fmtDay(w.from) : currentState === "closed" ? "Closed" : (w.until ? "Open until " + fmtDay(w.until) : null);
+  const wt = w.state === "upcoming" ? "Opens " + fmtDay(w.from) : w.state === "closed" ? "Closed" : (w.until ? "Open until " + fmtDay(w.until) : null);
   const att = x.max_attempts === 0 ? "Unlimited attempts" : x.max_attempts + (x.max_attempts === 1 ? " attempt" : " attempts");
   const attemptLabel = attemptNumber && attemptNumber > 1
     ? (attemptNumber === 2 ? "2nd attempt" : attemptNumber === 3 ? "3rd attempt" : attemptNumber + "th attempt")
@@ -988,7 +959,7 @@ function examCard(x, completed, orderIndex, attemptNumber, attemptsUsed, attempt
       x.bonus_points ? el("span", {}, "+" + x.bonus_points + " bonus points available") : null),
     el("div", { class: "row", style: "margin-top:10px" },
       el("div", { class: "btns" }, x.categories.map(c => el("span", { class: "tag" }, c)),
-        wt ? el("span", { class: "tag" + (currentState === "open" ? "" : " req") }, wt) : null)),
+        wt ? el("span", { class: "tag" + (w.state === "open" ? "" : " req") }, wt) : null)),
     el("div", { class: "exam-actions" },
       el("button", { disabled: !completed && examWindowClosed_(x), onclick: () => completed ? viewExamResult_(x) : showEntry(x, "start") }, completed ? "View my result" : examWindowClosed_(x) ? "Exam closed" : attemptLabel ? "Start " + attemptLabel : "Open exam"),
       el("button", { class: "ghost", onclick: () => showLeaderboard(x) }, "Leaderboard")));
@@ -1749,7 +1720,7 @@ function drawProfile(d) {
       AUTH_STUDENT ? el("button", { class: "ghost", onclick: logoutStudentClient_ }, "Logout") : null),
     el("h1", {}, "My profile"),
     el("section", { class: "profile-hero" }, el("div", { class: "profile-avatar" }, initials || "ST"),
-      el("div", {}, el("div", { class: "profile-name student-name-profile" }, d.name), el("div", { class: "profile-contact" }, d.email), el("div", { class: "profile-contact" }, "Student ID: " + (d.student_id || "—")))),
+      el("div", {}, el("div", { class: "profile-name" }, d.name), el("div", { class: "profile-contact" }, d.email), el("div", { class: "profile-contact" }, "Student ID: " + (d.student_id || "—")))),
     el("section", { class: "profile-stat-grid" }, stat(o.attempts || 0, "Exams taken"), stat(o.avg_percent == null ? "—" : o.avg_percent + "%", "Average score"), stat(o.graded || 0, "Graded")),
     streams,
     el("section", { class: "card" }, el("h2", {}, "My exam history"),
@@ -1797,7 +1768,7 @@ function leaderboardCard(lb, title) {
     podiumEntries.map(e => el("div", { class: "podium-place place-" + Number(e.rank) },
       el("div", { class: "podium-medal" }, Number(e.rank) === 1 ? "🥇" : Number(e.rank) === 2 ? "🥈" : "🥉"),
       el("div", { class: "podium-rank" }, Number(e.rank) === 1 ? "1st Place" : Number(e.rank) === 2 ? "2nd Place" : "3rd Place"),
-      el("div", { class: "podium-student student-name-highlight" }, e.name),
+      el("div", { class: "podium-student" }, e.name),
       el("div", { class: "podium-score" }, e.final_score + " / " + e.total_marks + " · " + e.percent + "%"))))
     : null;
   const rows = [];
@@ -1807,7 +1778,7 @@ function leaderboardCard(lb, title) {
       : (e.badge ? el("span", { class: "medal " + e.badge, title: e.badge === "gold" ? "Gold badge" : "Silver badge" }, String(e.rank)) : String(e.rank));
     rows.push(el("tr", { class: e.mine ? "me" : "" },
       el("td", {}, rankCell),
-      el("td", {}, el("span", { class: "student-name-highlight" }, e.name), e.mine ? " (you)" : ""),
+      el("td", {}, e.name + (e.mine ? " (you)" : "")),
       el("td", {}, e.final_score + " / " + e.total_marks), el("td", {}, e.percent + "%")));
   });
   let note = lb.passed_count + " passed students ranked" + (lb.failed_count ? "; " + lb.failed_count + " failed students shown without numeric ranks." : ".");
@@ -1957,14 +1928,6 @@ window.addEventListener("online", () => {
 #zion-pwa-notice.zion-update-modal .zion-pwa-close{position:absolute;top:calc(50% - 90px);right:max(22px,calc(50% - 175px));color:#14213d;border-color:#d5dbe8;background:#fff}
 #zion-pwa-notice .zion-pwa-dialog{display:contents}
 @media(min-width:700px){#zion-pwa-notice:not(.zion-update-modal){left:auto;right:20px;max-width:460px}}
-.contact-button{white-space:nowrap}
-.contact-modal .contact-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px}
-.contact-modal .contact-actions a{display:inline-flex;align-items:center;justify-content:center;min-width:124px;text-decoration:none}
-.contact-modal .contact-close{margin-top:16px}
-.student-name-highlight{display:inline-block;max-width:100%;padding:3px 9px;border:1px solid #c7d2fe;border-radius:9px;background:linear-gradient(135deg,#e0e7ff,#fce7f3);color:#3b2f8f;font-weight:900;letter-spacing:.01em;box-shadow:0 2px 7px rgba(67,56,202,.12);overflow-wrap:anywhere}
-.podium-student.student-name-highlight{font-size:.84rem;line-height:1.3}
-.topper-name.student-name-highlight{font-size:1.12rem;padding:5px 11px}
-.profile-name.student-name-profile{color:#ffe08a;font-weight:900;letter-spacing:.015em;text-shadow:0 1px 4px rgba(0,0,0,.28)}
 </style>
 <div id="zion-pwa-notice" role="status" aria-live="polite"><div class="zion-pwa-dialog"><span id="zion-pwa-message"></span><button id="zion-pwa-action" type="button">OK</button><button class="zion-pwa-close" id="zion-pwa-close" type="button" aria-label="Dismiss">×</button></div></div>
 <script>
@@ -1974,105 +1937,52 @@ window.addEventListener("online", () => {
   var message=document.getElementById("zion-pwa-message");
   var action=document.getElementById("zion-pwa-action");
   var close=document.getElementById("zion-pwa-close");
-  var meta=document.querySelector('meta[name="zion-app-version"]');
-  var currentVersion=meta ? meta.getAttribute("content") : "";
-  var waitingWorker=null,registration=null,dismissedUpdate=false,reloading=false;
-
+  var deferredInstall=null,waitingWorker=null;
   function show(text,label,fn){
     if(!notice)return;
     message.textContent=text;
     action.textContent=label||"OK";
-    action.disabled=false;
     action.onclick=fn||function(){notice.style.display="none";};
     notice.style.display="flex";
   }
-  function offerUpdate(worker){
-    if(dismissedUpdate)return;
-    if(worker)waitingWorker=worker;
+  close.addEventListener("click",function(){notice.style.display="none";notice.classList.remove("zion-update-modal");});
+  function offerUpdate(reg){
+    if(!reg||!reg.waiting)return;
+    waitingWorker=reg.waiting;
     notice.classList.add("zion-update-modal");
-    show("A new version of ZION EXAMS is available.","Update",function(){
+    show("A new version of ZION EXAMS is available.", "Update", function(){
+      if(waitingWorker) waitingWorker.postMessage({type:"SKIP_WAITING"});
       action.disabled=true;
       message.textContent="Updating ZION EXAMS…";
-      if(waitingWorker)waitingWorker.postMessage({type:"SKIP_WAITING"});
-      else window.location.reload();
     });
   }
-  close.addEventListener("click",function(){
-    dismissedUpdate=true;
-    notice.style.display="none";
-    notice.classList.remove("zion-update-modal");
-  });
-
-  // This network-only version check also works on phones or WebViews where
-  // service-worker update prompts are delayed or unavailable.
-  function checkHtmlVersion(){
-    if(!navigator.onLine||!currentVersion)return;
-    fetch("./index.html?zion_version_check="+Date.now(),{cache:"no-store",credentials:"same-origin"})
-      .then(function(response){if(!response.ok)throw new Error("Version check failed");return response.text();})
-      .then(function(html){
-        var match=html.match(/<meta\s+name=["']zion-app-version["']\s+content=["']([^"']+)["']/i);
-        var latest=match&&match[1];
-        if(latest&&latest!==currentVersion)offerUpdate(null);
-      })
-      .catch(function(){});
-  }
-
-  function watchInstallingWorker(reg){
-    var worker=reg.installing;
-    if(!worker)return;
-    worker.addEventListener("statechange",function(){
-      if(worker.state==="installed"&&navigator.serviceWorker.controller)offerUpdate(worker);
-    });
-  }
-
   if("serviceWorker" in navigator){
+    window.addEventListener("load",function(){
+      navigator.serviceWorker.register("./sw.js",{scope:"./"}).then(function(reg){
+        offerUpdate(reg);
+        reg.addEventListener("updatefound",function(){
+          var worker=reg.installing;
+          if(!worker)return;
+          worker.addEventListener("statechange",function(){
+            if(worker.state==="installed"&&navigator.serviceWorker.controller)offerUpdate(reg);
+          });
+        });
+        document.addEventListener("visibilitychange",function(){
+          if(document.visibilityState==="visible")reg.update().catch(function(){});
+        });
+      }).catch(function(err){console.warn("ZION PWA registration failed:",err);});
+    });
+    var reloading=false;
     navigator.serviceWorker.addEventListener("controllerchange",function(){
       if(reloading)return;
       reloading=true;
       window.location.reload();
     });
   }
-
-  function checkRegistration(reg){
-    registration=reg;
-    // Register the listener before checking reg.waiting so a fast mobile install
-    // cannot finish between the two operations and leave the popup unnoticed.
-    reg.addEventListener("updatefound",function(){watchInstallingWorker(reg);});
-    watchInstallingWorker(reg);
-    if(reg.waiting)offerUpdate(reg.waiting);
-    reg.update().catch(function(){});
-  }
-
-  window.addEventListener("load",function(){
-    checkHtmlVersion();
-    if("serviceWorker" in navigator){
-      navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"})
-        .then(checkRegistration)
-        .catch(function(err){console.warn("ZION PWA registration failed:",err);});
-    }
-    window.setInterval(function(){
-      if(document.visibilityState==="visible"){
-        checkHtmlVersion();
-        if(registration)registration.update().catch(function(){});
-      }
-    },5*60*1000);
-  });
-
-  document.addEventListener("visibilitychange",function(){
-    if(document.visibilityState==="visible"){
-      checkHtmlVersion();
-      if(registration)registration.update().catch(function(){});
-    }
-  });
-  window.addEventListener("focus",checkHtmlVersion);
-
+  
   function connectivity(){
-    if(!navigator.onLine){
-      notice.classList.remove("zion-update-modal");
-      show("You are offline. Exam data and submissions still need an internet connection.","Dismiss");
-    } else if(message.textContent.indexOf("You are offline.")===0){
-      notice.style.display="none";
-    }
+    if(!navigator.onLine)show("You are offline. Exam data and submissions still need an internet connection.","Dismiss");
+    else if(notice.style.display!=="none"&&message.textContent.indexOf("You are offline.")===0)notice.style.display="none";
   }
   window.addEventListener("offline",connectivity);
   window.addEventListener("online",connectivity);
