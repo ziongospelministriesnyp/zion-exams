@@ -1951,7 +1951,7 @@ window.addEventListener("online", () => {
     if(!reg||!reg.waiting)return;
     waitingWorker=reg.waiting;
     notice.classList.add("zion-update-modal");
-    show("A new version of ZION EXAMS is available.", "Update", function(){
+    show("Hi! A new version of ZION EXAMS is ready. Tap Update to enjoy the latest improvements.", "Update", function(){
       if(waitingWorker) waitingWorker.postMessage({type:"SKIP_WAITING"});
       action.disabled=true;
       message.textContent="Updating ZION EXAMS…";
