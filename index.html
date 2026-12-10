@@ -739,18 +739,20 @@ function draw(exams, head) {
   HOME_EXAMS = shown;
   const active = shown.filter(x => !x.window || x.window.state !== "closed");
   const closed = shown.filter(x => x.window && x.window.state === "closed");
-  const primary = active.length ? active.map((x,i) => examCard(x, false, i)) : [el("p", { class: "muted" }, "No open or upcoming exams. Check closed exams below.")];
-  const closedBlock = el("div", { class: "completed-wrap" },
+  const primary = active.length ? active.map((x,i) => examCard(x, false, i)) : [el("p", { class: "muted" }, "No open or upcoming exams.")];
+  const allBlock = el("section", { id: "home-all-exams" },
+    el("div", { class: "section-heading" }, el("h2", {}, "All Exams"), el("span", { class: "muted", id: "home-all-exams-count" }, String(active.length) + " exams")),
+    ...primary);
+  const closedBlock = el("section", { id: "home-closed-exams", class: "completed-wrap" },
     el("div", { class: "section-heading" }, el("h2", {}, "Closed exams"), el("span", { class: "tag" }, String(closed.length))),
     ...(closed.length ? closed.map((x,i) => examCard(x, true, i)) : [el("p", { class: "muted" }, "No exams are closed right now.")]));
   const personalCompletedBlock = (AUTH_STUDENT || AUTH_RESTORING)
     ? el("section", { id: "home-completed-exams", class: "completed-wrap" },
-        el("div", { class: "section-heading" }, el("h2", {}, "Your completed exams")),
-        el("p", { class: "muted" }, "Loading your exam history…"))
+        el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams")),
+        el("p", { class: "muted" }, "Loading your exam attempts…"))
     : null;
   render(...head(), topRankerPanel(exams), chips,
-    el("div", { class: "section-heading" }, el("h2", {}, "All exams"), el("span", { class: "muted" }, String(active.length + closed.length) + " exams")),
-    ...primary, closedBlock, personalCompletedBlock,
+    allBlock, closedBlock, personalCompletedBlock,
     el("section", { id: "selected-home-leaderboards" },
       el("div", { class: "section-heading" }, el("h2", {}, "Selected leaderboards")),
       el("p", { class: "muted" }, "Loading selected leaderboards…")));
@@ -759,44 +761,59 @@ function draw(exams, head) {
 }
 
 async function loadHomeCompletedExams(exams) {
-  const host = document.getElementById("home-completed-exams");
-  if (!host) return;
-  if (!AUTH_STUDENT) { host.remove(); return; }
-  const heading = el("div", { class: "section-heading" }, el("h2", {}, "Your completed exams"));
+  const allHost = document.getElementById("home-all-exams");
+  const closedHost = document.getElementById("home-closed-exams");
+  const completedHost = document.getElementById("home-completed-exams");
+  if (!allHost || !closedHost || !completedHost) return;
+  if (!AUTH_STUDENT) { completedHost.remove(); return; }
+  const sourceIds = (exams || []).map(x => String(x.exam_id)).sort().join("|");
+  const heading = el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams"));
   try {
     const d = await api({ action: "profile" });
-    if (!host.isConnected || !AUTH_STUDENT) return;
+    if (!allHost.isConnected || !closedHost.isConnected || !completedHost.isConnected || !AUTH_STUDENT) return;
     if (!d.ok) throw new Error(d.error || "Could not load your exam history.");
-    const visibleIds = new Set((exams || []).map(x => String(x.exam_id)));
-    const attempts = (d.attempts || []).filter(a => visibleIds.has(String(a.exam_id)));
-    const cards = attempts.map(a => {
-      const resultText = a.grade !== undefined
-        ? a.final_score + " / " + a.total_marks + " marks · " + a.grade + (a.bonus > 0 ? " · +" + a.bonus + " bonus" : "")
-        : (a.status === "late" ? "Late submission · under review" : "Being graded");
-      const card = el("details", { class: "attempt-card attempt-collapsed" },
-        el("summary", { class: "attempt-summary" },
-          el("span", { class: "attempt-summary-info" },
-            el("span", { class: "attempt-title" }, a.title || a.exam_id || "Completed exam"),
-            el("span", { class: "attempt-summary-result" }, resultText)),
-          el("span", { class: "attempt-summary-side" },
-            badgeEl(a.badge),
-            el("span", { class: "attempt-toggle" }, "View details ▾"))),
-        el("div", { class: "attempt-details" },
-          el("div", { class: "attempt-meta" },
-            el("span", {}, a.roll_no ? "Roll no. " + a.roll_no : ""),
-            el("span", {}, (a.categories || []).join(", ")),
-            el("span", {}, a.date ? new Date(a.date).toLocaleDateString() : ""))));
-      card.addEventListener("toggle", () => {
-        const label = card.querySelector(".attempt-toggle");
-        if (label) label.textContent = card.open ? "Hide details ▴" : "View details ▾";
-      });
-      return card;
+
+    // The profile API returns one record for each submitted attempt. Count those
+    // records per exam so the homepage respects each exam's configured limit.
+    const counts = {};
+    (d.attempts || []).forEach(a => {
+      const id = String(a.exam_id || "");
+      if (id) counts[id] = (counts[id] || 0) + 1;
     });
-    host.replaceChildren(heading,
-      attempts.length ? el("div", { class: "attempt-list" }, ...cards) : el("p", { class: "muted" }, "You have not completed any exams in this category yet."));
+    // Ignore a response if the user changed category while the request was running.
+    if (sourceIds !== (HOME_EXAMS || []).map(x => String(x.exam_id)).sort().join("|")) return;
+
+    const all = [], closed = [], completed = [];
+    (exams || []).forEach(x => {
+      const used = counts[String(x.exam_id)] || 0;
+      const rawLimit = Number(x.max_attempts);
+      const limit = Number.isFinite(rawLimit) ? rawLimit : 1;
+      const exhausted = limit > 0 && used >= limit;
+      if (exhausted) completed.push({ exam: x, used, limit });
+      else if (x.window && x.window.state === "closed") closed.push({ exam: x, used, limit });
+      else all.push({ exam: x, used, limit });
+    });
+
+    const allHeading = el("div", { class: "section-heading" },
+      el("h2", {}, "All Exams"),
+      el("span", { class: "muted", id: "home-all-exams-count" }, String(all.length) + (all.length === 1 ? " exam" : " exams")));
+    allHost.replaceChildren(allHeading,
+      ...(all.length ? all.map((item,i) => examCard(item.exam, false, i, item.used + 1, item.used, item.limit))
+        : [el("p", { class: "muted" }, "No exams are currently available for another attempt.")]));
+
+    const closedHeading = el("div", { class: "section-heading" },
+      el("h2", {}, "Closed exams"),
+      el("span", { class: "tag" }, String(closed.length)));
+    closedHost.replaceChildren(closedHeading,
+      ...(closed.length ? closed.map((item,i) => examCard(item.exam, true, i, item.used + 1, item.used, item.limit))
+        : [el("p", { class: "muted" }, "No exams are closed right now.")]));
+
+    completedHost.replaceChildren(heading,
+      ...(completed.length ? completed.map((item,i) => examCard(item.exam, true, i, null, item.used, item.limit))
+        : [el("p", { class: "muted" }, "You have not used all attempts for any exam yet.")]));
   } catch (e) {
-    if (host.isConnected) host.replaceChildren(heading,
-      el("p", { class: "muted" }, "Your completed exams could not be loaded. Open My Profile to check your exam history."));
+    if (completedHost.isConnected) completedHost.replaceChildren(heading,
+      el("p", { class: "muted" }, "Your attempt limits could not be checked. The exam list has not been changed. Open My Profile or try again."));
   }
 }
 async function loadSelectedHomeLeaderboards(exams) {
@@ -845,19 +862,27 @@ async function loadSelectedHomeLeaderboards(exams) {
   }));
 }
 
-function examCard(x, completed, orderIndex) {
+function examCard(x, completed, orderIndex, attemptNumber, attemptsUsed, attemptLimit) {
   const w = x.window || { state: "open" };
   const wt = w.state === "upcoming" ? "Opens " + fmtDay(w.from) : w.state === "closed" ? "Closed" : (w.until ? "Open until " + fmtDay(w.until) : null);
   const att = x.max_attempts === 0 ? "Unlimited attempts" : x.max_attempts + (x.max_attempts === 1 ? " attempt" : " attempts");
+  const attemptLabel = attemptNumber && attemptNumber > 1
+    ? (attemptNumber === 2 ? "2nd attempt" : attemptNumber === 3 ? "3rd attempt" : attemptNumber + "th attempt")
+    : "";
+  const usageLabel = attemptsUsed > 0 && attemptLimit > 0
+    ? "Attempts used: " + attemptsUsed + " / " + attemptLimit
+    : "";
   const details = el("div", {},
     el("div", { class: "meta" }, el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"), el("span", {}, x.question_count + " questions"), el("span", {}, x.total_marks + " marks"),
       x.negative_marks > 0 ? el("span", {}, "Default −" + x.negative_marks + " per wrong MCQ") : null, el("span", {}, att),
+      attemptLabel ? el("span", { class: "tag" }, attemptLabel) : null,
+      usageLabel ? el("span", { class: "tag" }, usageLabel) : null,
       x.bonus_points ? el("span", {}, "+" + x.bonus_points + " bonus points available") : null),
     el("div", { class: "row", style: "margin-top:10px" },
       el("div", { class: "btns" }, x.categories.map(c => el("span", { class: "tag" }, c)),
         wt ? el("span", { class: "tag" + (w.state === "open" ? "" : " req") }, wt) : null)),
     el("div", { class: "exam-actions" },
-      el("button", { onclick: () => showEntry(x, "start") }, completed ? (x.max_attempts === 0 || x.max_attempts > 1 ? "View result / attempt" : "View result") : "Open exam"),
+      el("button", { onclick: () => showEntry(x, "start") }, completed ? "View result" : attemptLabel ? "Start " + attemptLabel : "Open exam"),
       el("button", { class: "ghost", onclick: () => showLeaderboard(x) }, "Leaderboard")));
   if (completed) {
     const wrap = el("details", { class: "card exam-card completed completed-collapsed", style: "--card-order:" + (orderIndex || 0) },
