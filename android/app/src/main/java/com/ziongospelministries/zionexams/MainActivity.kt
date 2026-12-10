@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var backHandling = false
+    private var lastHomeBackPressedAt = 0L
 
     companion object {
         private const val APP_URL = "https://ziongospelministriesnyp.github.io/zion-exams/"
@@ -307,18 +308,27 @@ class MainActivity : Activity() {
         ) { result ->
             backHandling = false
             if (result == "\"home\"") {
-                Toast.makeText(this, "You're at the first screen", Toast.LENGTH_SHORT).show()
+                handleHomeBackPress()
             } else if (result != "\"handled\"") {
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
-                    // Never close the whole app on the first Back press.
-                    Toast.makeText(this, "You're at the first screen", Toast.LENGTH_SHORT).show()
+                    handleHomeBackPress()
                 }
             }
         }
     }
 
+    private fun handleHomeBackPress() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastHomeBackPressedAt <= 2000L) {
+            lastHomeBackPressedAt = 0L
+            finish()
+        } else {
+            lastHomeBackPressedAt = now
+            Toast.makeText(this, "Press back again to exit", Toast.LENGTH_SHORT).show()
+        }
+    }
     override fun onDestroy() {
         if (::webView.isInitialized) {
             fileChooserCallback?.onReceiveValue(null)
