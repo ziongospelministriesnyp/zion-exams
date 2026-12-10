@@ -148,6 +148,14 @@ button{min-height:44px;border-radius:12px}
 select,input,textarea{min-height:46px;border-radius:12px}
 /* Selected exam topper */
 .topper-card{position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 28%,#d5dbe8);background:linear-gradient(135deg,#fff 0%,var(--tint) 100%);box-shadow:0 12px 32px rgba(15,107,99,.11)}
+.leaderboard-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 16px}
+.podium-place{min-width:0;text-align:center;padding:12px 7px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(180deg,#fff,var(--tint))}
+.podium-place.place-1{border-color:#d5aa35;background:linear-gradient(180deg,#fff9df,#fff)}
+.podium-medal{font-size:1.65rem;line-height:1.2}
+.podium-rank{font-size:.78rem;font-weight:900;color:var(--accent);margin:4px 0}
+.podium-student{font-size:.88rem;font-weight:800;overflow-wrap:anywhere;line-height:1.25}
+.podium-score{font-size:.75rem;color:var(--muted);font-weight:700;margin-top:5px;overflow-wrap:anywhere}
+@media(max-width:420px){.leaderboard-podium{gap:5px}.podium-place{padding:9px 4px}.podium-student{font-size:.78rem}.podium-score{font-size:.68rem}}
 .topper-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}
 .topper-kicker{font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
 .topper-name{font-size:1.3rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
@@ -806,7 +814,7 @@ async function loadHomeCompletedExams(exams) {
     // Ignore a response if the user changed category while the request was running.
     if (sourceIds !== (HOME_EXAMS || []).map(x => String(x.exam_id)).sort().join("|")) return;
 
-    const all = [], closed = [], completed = [];
+    const all = [], closed = (exams || []).filter(examWindowClosed_), completed = [];
     (exams || []).forEach(x => {
       const used = counts[String(x.exam_id)] || 0;
       const rawLimit = Number(x.max_attempts);
@@ -827,11 +835,10 @@ async function loadHomeCompletedExams(exams) {
     const closedHeading = el("div", { class: "section-heading" },
       el("h2", {}, "Closed exams"),
       el("span", { class: "tag" }, String(closed.length)));
-    // Date-expired exams now live in the student's Completed Exams section.
-    // Keep the old section mounted for stable refresh handling, but hide it here.
-    closedHost.hidden = true;
+    closedHost.hidden = false;
     closedHost.replaceChildren(closedHeading,
-      el("p", { class: "muted" }, "Expired exams are shown under Completed Exams."));
+      ...(closed.length ? closed.map((x,i) => examCard(x, false, i))
+        : [el("p", { class: "muted" }, "No exams are closed right now.") ]));
 
     completedHost.replaceChildren(heading,
       ...(completed.length ? completed.map((item,i) => examCard(item.exam, true, i, null, item.used, item.limit))
@@ -1728,6 +1735,16 @@ function leaderboardCard(lb, title) {
   if (!lb) return null;
   const head = el("h2", {}, title || "Leaderboard");
   if (!lb.entries.length) return el("section", { class: "card leaderboard-card" }, head, el("p", { class: "muted" }, "No graded results yet."));
+  const podiumEntries = lb.entries
+    .filter(e => Number(e.rank) >= 1 && Number(e.rank) <= 3)
+    .sort((a,b) => Number(a.rank) - Number(b.rank));
+  const podium = podiumEntries.length ? el("div", { class: "leaderboard-podium", "aria-label": "Top three places" },
+    podiumEntries.map(e => el("div", { class: "podium-place place-" + Number(e.rank) },
+      el("div", { class: "podium-medal" }, Number(e.rank) === 1 ? "🥇" : Number(e.rank) === 2 ? "🥈" : "🥉"),
+      el("div", { class: "podium-rank" }, Number(e.rank) === 1 ? "1st Place" : Number(e.rank) === 2 ? "2nd Place" : "3rd Place"),
+      el("div", { class: "podium-student" }, e.name),
+      el("div", { class: "podium-score" }, e.final_score + " / " + e.total_marks + " · " + e.percent + "%"))))
+    : null;
   const rows = [];
   lb.entries.forEach(e => {
     const rankCell = e.rank === "Failed"
@@ -1741,7 +1758,7 @@ function leaderboardCard(lb, title) {
   let note = lb.passed_count + " passed students ranked" + (lb.failed_count ? "; " + lb.failed_count + " failed students shown without numeric ranks." : ".");
   if (lb.my_rank === "Failed") note = "Your result is Failed. Only passed students receive a numeric rank. " + note;
   else if (lb.my_rank) note = "You are ranked " + lb.my_rank + " among passed students. " + note;
-  return el("section", { class: "card leaderboard-card" }, head, el("p", { class: "muted" }, note),
+  return el("section", { class: "card leaderboard-card" }, head, podium, el("p", { class: "muted" }, note),
     el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, el("th", {}, "Rank"), el("th", {}, "Name"), el("th", {}, "Marks"), el("th", {}, "Percent"))),
       el("tbody", {}, rows))));
@@ -1878,9 +1895,15 @@ window.addEventListener("online", () => {
 #zion-pwa-notice{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1000;display:none;align-items:center;gap:10px;justify-content:space-between;padding:12px 14px;border-radius:14px;background:#14213d;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.22);font:600 14px/1.4 system-ui,sans-serif}
 #zion-pwa-notice button{min-height:38px;padding:7px 12px;border:1px solid #fff;background:#fff;color:#14213d;border-radius:9px;font:700 14px system-ui;white-space:nowrap}
 #zion-pwa-notice .zion-pwa-close{min-width:36px;padding:4px;background:transparent;color:#fff}
-@media(min-width:700px){#zion-pwa-notice{left:auto;right:20px;max-width:460px}}
+#zion-pwa-notice.zion-update-modal{inset:0;z-index:2000;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(13,24,43,.62);border-radius:0;padding:20px;box-shadow:none}
+#zion-pwa-notice.zion-update-modal .zion-pwa-dialog{display:flex;flex-direction:column;align-items:center;gap:15px;width:min(100%,380px);padding:26px 22px;border-radius:18px;background:#fff;color:#14213d;text-align:center;box-shadow:0 18px 55px rgba(0,0,0,.28)}
+#zion-pwa-notice.zion-update-modal #zion-pwa-message{font-size:18px;font-weight:800;line-height:1.4}
+#zion-pwa-notice.zion-update-modal #zion-pwa-action{min-width:140px;background:#0f6b63;color:#fff;border-color:#0f6b63}
+#zion-pwa-notice.zion-update-modal .zion-pwa-close{position:absolute;top:calc(50% - 90px);right:max(22px,calc(50% - 175px));color:#14213d;border-color:#d5dbe8;background:#fff}
+#zion-pwa-notice .zion-pwa-dialog{display:contents}
+@media(min-width:700px){#zion-pwa-notice:not(.zion-update-modal){left:auto;right:20px;max-width:460px}}
 </style>
-<div id="zion-pwa-notice" role="status" aria-live="polite"><span id="zion-pwa-message"></span><button id="zion-pwa-action" type="button">OK</button><button class="zion-pwa-close" id="zion-pwa-close" type="button" aria-label="Dismiss">×</button></div>
+<div id="zion-pwa-notice" role="status" aria-live="polite"><div class="zion-pwa-dialog"><span id="zion-pwa-message"></span><button id="zion-pwa-action" type="button">OK</button><button class="zion-pwa-close" id="zion-pwa-close" type="button" aria-label="Dismiss">×</button></div></div>
 <script>
 (function(){
   "use strict";
@@ -1896,11 +1919,12 @@ window.addEventListener("online", () => {
     action.onclick=fn||function(){notice.style.display="none";};
     notice.style.display="flex";
   }
-  close.addEventListener("click",function(){notice.style.display="none";});
+  close.addEventListener("click",function(){notice.style.display="none";notice.classList.remove("zion-update-modal");});
   function offerUpdate(reg){
     if(!reg||!reg.waiting)return;
     waitingWorker=reg.waiting;
-    show("A new ZION EXAMS version is ready.", "Update", function(){
+    notice.classList.add("zion-update-modal");
+    show("A new version of ZION EXAMS is available.", "Update", function(){
       if(waitingWorker) waitingWorker.postMessage({type:"SKIP_WAITING"});
       action.disabled=true;
       message.textContent="Updating ZION EXAMS…";
