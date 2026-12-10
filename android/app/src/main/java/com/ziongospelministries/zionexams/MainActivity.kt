@@ -294,7 +294,6 @@ class MainActivity : Activity() {
                 val safeInsets = insets.getInsets(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                 )
-                val density = resources.displayMetrics.density
                 topSystemSpace.layoutParams = topSystemSpace.layoutParams.apply {
                     height = safeInsets.top
                 }
