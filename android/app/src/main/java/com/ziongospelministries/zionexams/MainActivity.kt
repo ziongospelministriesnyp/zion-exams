@@ -35,7 +35,7 @@ class MainActivity : Activity() {
 
         // Compatibility for the currently published website version, which does not
         // yet expose its own in-app Back handler. This wraps only the main app renderer.
-        private const val ANDROID_BACK_SHIM = """
+        private val ANDROID_BACK_SHIM = """
             (function () {
               if (typeof window.zionHandleAndroidBack === "function") return;
               var app = document.getElementById("app");
