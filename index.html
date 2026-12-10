@@ -327,7 +327,7 @@ html.capture-suspected #curtain{display:flex!important}
 @media(max-width:650px){
   .home-header .titlegrp h1{font-size:1.58rem;letter-spacing:-.035em}
 }
-.home-header{position:relative;padding-right:76px}.contact-button{position:absolute;top:0;right:0;white-space:nowrap;padding:4px 9px;font-size:.78rem;line-height:1.2;border-width:1px;border-radius:6px}
+.home-header{position:relative;padding-right:76px}.contact-button{position:absolute;top:0;right:0;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;white-space:nowrap;font-size:0;line-height:1;border-width:1px;border-radius:9px}.contact-button svg{display:block;width:18px;height:18px}
 .contact-modal .contact-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px}
 .contact-modal .contact-actions a{display:inline-flex;align-items:center;justify-content:center;min-width:124px;text-decoration:none}
 .contact-modal .contact-close{margin-top:16px}
@@ -783,7 +783,24 @@ function clearExamWatermark() { setExamWatermark(""); }
 function badgeEl(b) { return b ? el("span", { class: "badge " + b }, b === "gold" ? "Gold badge" : "Silver badge") : null; }
 
 function contactButton_() {
-  return el("button", { class: "ghost contact-button", onclick: showContactOptions_ }, "Contact");
+  const ns = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(ns, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("fill", "none");
+  icon.setAttribute("stroke", "currentColor");
+  icon.setAttribute("stroke-width", "2");
+  icon.setAttribute("stroke-linecap", "round");
+  icon.setAttribute("stroke-linejoin", "round");
+  icon.setAttribute("aria-hidden", "true");
+  const bubble = document.createElementNS(ns, "path");
+  bubble.setAttribute("d", "M21 11.5a8.4 8.4 0 0 1-8.9 8.4 8.4 8.4 0 0 1-3.7-.9L3 21l1.9-5.1a8.4 8.4 0 1 1 16.1-4.4Z");
+  icon.appendChild(bubble);
+  return el("button", {
+    class: "ghost contact-button",
+    onclick: showContactOptions_,
+    title: "Message ZION EXAMS",
+    "aria-label": "Message ZION EXAMS"
+  }, icon);
 }
 function showContactOptions_() {
   const digits = String(S.contact_phone || "").replace(/\D/g, "").slice(0, 15);
@@ -1106,8 +1123,49 @@ function examCard(x, completed, orderIndex, attemptNumber, attemptsUsed, attempt
 
 // ---------- register / start ----------
 function showEntry(x, mode, note, roll) {
-  zionEnterView("entry:" + (x && x.exam_id || "unknown"));
+  const entryViewKey = "entry:" + (x && x.exam_id || "unknown");
+  zionEnterView(entryViewKey);
   applyTheme(themeOf(x));
+
+  // A verified student session is required before the exam entry form is shown.
+  if (!AUTH_STUDENT) {
+    const back = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
+    const summary = el("div", { class: "meta" },
+      el("span", {}, x.duration_min ? x.duration_min + " minutes" : "No time limit"),
+      el("span", {}, x.question_count + " questions"),
+      el("span", {}, x.total_marks + " marks"));
+    if (studentSessionToken_() && !AUTH_OFFLINE_SESSION) {
+      render(back, el("h1", {}, x.title), summary,
+        el("section", { class: "card" },
+          el("div", { class: "loading-msg" }, el("span", { class: "inline-spinner" }), " Verifying your saved student sign-in…"),
+          el("p", { class: "muted" }, "The exam will open only after your student account has been verified.")));
+      restoreStudentSession_().then(() => {
+        if (zionViewKey === entryViewKey) showEntry(x, mode, note, roll);
+      });
+      return;
+    }
+    const offline = AUTH_OFFLINE_SESSION && studentSessionToken_();
+    const message = offline
+      ? "Your saved sign-in could not be verified. Connect to the internet and retry, or sign in again."
+      : "A registered student account and a valid sign-in are required before writing an exam. New students should register once; existing students should sign in.";
+    const actions = [
+      el("button", { onclick: showStudentLogin }, "Student login"),
+      el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once")
+    ];
+    if (offline) actions.push(el("button", {
+      class: "ghost",
+      onclick: async () => {
+        const ok = await retryStudentSessionRestore_();
+        if (ok && zionViewKey === entryViewKey) showEntry(x, mode, note, roll);
+      }
+    }, "Retry sign-in"));
+    render(back, el("h1", {}, x.title), summary,
+      el("section", { class: "card" },
+        el("div", { class: "alert red" }, "Student registration and sign-in required"),
+        el("p", {}, message),
+        el("p", { class: "btns" }, actions)));
+    return;
+  }
   const w = x.window || { state: "open" };
   const asks = Array.isArray(x.start_fields) && x.start_fields.length ? x.start_fields : ["student_id"];
   const labelMap = { student_id: "Student ID", name: "Full name", email: "Email", phone: "Phone number" };
@@ -1135,6 +1193,9 @@ function showEntry(x, mode, note, roll) {
     msg.replaceChildren(el("span", { class: "inline-spinner" }), " Preparing your question paper…");
     go.disabled = true; go.textContent = "Starting…";
     try {
+      if (!AUTH_STUDENT || !studentSessionToken_()) {
+        throw new Error("Please register and sign in before starting an exam.");
+      }
       const d = await api(Object.assign({ action: "start", exam_id: x.exam_id, language: langSelect.value }, who()));
       if (!d.ok) throw new Error(d.error);
       if (d.already) { showResult(d); return; }
