@@ -243,9 +243,9 @@ class MainActivity : Activity() {
             ): Boolean = false
         }
 
-        // Keep the WebView clear of Android's status bar, display cutout and
-        // navigation area. Dedicated spacers preserve the current top/bottom
-        // breathing room while keeping system UI outside the WebView.
+        // Keep the WebView clear of Android's system bars and display cutouts.
+        // Use only actual system-safe insets; extra decorative margins reduce
+        // the usable exam area, especially when the device is in landscape.
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(20, 33, 61))
         }
@@ -261,7 +261,7 @@ class MainActivity : Activity() {
                 topSystemSpace,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    (16 * resources.displayMetrics.density).toInt()
+                    0
                 )
             )
             addView(
@@ -276,7 +276,7 @@ class MainActivity : Activity() {
                 bottomSystemSpace,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    (12 * resources.displayMetrics.density).toInt()
+                    0
                 )
             )
         }
@@ -296,10 +296,10 @@ class MainActivity : Activity() {
                 )
                 val density = resources.displayMetrics.density
                 topSystemSpace.layoutParams = topSystemSpace.layoutParams.apply {
-                    height = safeInsets.top + (16 * density).toInt()
+                    height = safeInsets.top
                 }
                 bottomSystemSpace.layoutParams = bottomSystemSpace.layoutParams.apply {
-                    height = safeInsets.bottom + (12 * density).toInt()
+                    height = safeInsets.bottom
                 }
                 // Keep content clear of camera/display cutouts in landscape too.
                 appColumn.setPadding(safeInsets.left, 0, safeInsets.right, 0)
