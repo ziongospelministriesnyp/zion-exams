@@ -587,7 +587,9 @@ function badgeEl(b) { return b ? el("span", { class: "badge " + b }, b === "gold
 
 function homeAuthControls_() {
   if (AUTH_RESTORING) {
-    return [el("span", { class: "tag", title: "Checking the saved student login" }, "Checking login…")];
+    // Render the returning-student shell immediately; server verification continues
+    // in the background. No personal details are cached in browser storage.
+    return [el("span", { class: "tag", title: "Your saved login is being securely verified in the background" }, "Welcome back…")];
   }
   return [
     AUTH_STUDENT
