@@ -330,6 +330,8 @@ let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, 
 let HOME_EXAMS = [];
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
 let AUTH_STUDENT = null;
+let AUTH_OFFLINE_SESSION = false;
+let AUTH_RESTORE_BUSY = false;
 function studentSessionToken_() { try { return localStorage.getItem(STUDENT_SESSION_KEY_) || ""; } catch (e) { return ""; } }
 let AUTH_RESTORING = !!studentSessionToken_();
 function saveStudentSession_(response) {
@@ -337,15 +339,52 @@ function saveStudentSession_(response) {
   try { localStorage.setItem(STUDENT_SESSION_KEY_, response.session_token); }
   catch (e) { throw new Error("This browser could not save your sign-in. Enable site storage or use another browser."); }
   AUTH_STUDENT = response.student;
+  AUTH_OFFLINE_SESSION = false;
 }
-function clearStudentSession_() { try { localStorage.removeItem(STUDENT_SESSION_KEY_); } catch (e) {} AUTH_STUDENT = null; }
+function clearStudentSession_() {
+  try { localStorage.removeItem(STUDENT_SESSION_KEY_); } catch (e) {}
+  AUTH_STUDENT = null;
+  AUTH_OFFLINE_SESSION = false;
+}
 async function restoreStudentSession_() {
-  if (!studentSessionToken_()) { AUTH_STUDENT = null; return false; }
+  if (!studentSessionToken_()) { AUTH_STUDENT = null; AUTH_OFFLINE_SESSION = false; return false; }
   try {
     const d = await api({ action: "session_me" });
-    if (!d.ok || !d.student || !d.student.student_id) throw new Error(d.error || "Invalid session");
-    AUTH_STUDENT = d.student; return true;
-  } catch (e) { clearStudentSession_(); return false; }
+    // A server rejection means the saved token is genuinely invalid or revoked.
+    if (!d.ok || !d.student || !d.student.student_id) {
+      clearStudentSession_();
+      return false;
+    }
+    AUTH_STUDENT = d.student;
+    AUTH_OFFLINE_SESSION = false;
+    return true;
+  } catch (e) {
+    // Network/offline failures must never erase a valid saved token. The server
+    // will verify it again automatically when connectivity returns.
+    AUTH_STUDENT = null;
+    AUTH_OFFLINE_SESSION = true;
+    return false;
+  }
+}
+async function retryStudentSessionRestore_() {
+  if (AUTH_RESTORE_BUSY || !studentSessionToken_()) return false;
+  AUTH_RESTORE_BUSY = true;
+  AUTH_RESTORING = true;
+  AUTH_OFFLINE_SESSION = false;
+  refreshHomeAuthControls_();
+  let restored = false;
+  try { restored = await restoreStudentSession_(); }
+  finally {
+    AUTH_RESTORE_BUSY = false;
+    AUTH_RESTORING = false;
+    refreshHomeAuthControls_();
+    if (restored) loadHomeCompletedExams(HOME_EXAMS);
+    else {
+      const personalHistory = document.getElementById("home-completed-exams");
+      if (personalHistory) personalHistory.remove();
+    }
+  }
+  return restored;
 }
 async function logoutStudentClient_() {
   try { if (studentSessionToken_()) await api({ action: "logout" }); } catch (e) {}
@@ -591,6 +630,12 @@ function homeAuthControls_() {
     // Render the returning-student shell immediately; server verification continues
     // in the background. No personal details are cached in browser storage.
     return [el("span", { class: "tag", title: "Your saved login is being securely verified in the background" }, "Welcome back…")];
+  }
+  if (AUTH_OFFLINE_SESSION && studentSessionToken_()) {
+    return [
+      el("span", { class: "tag", title: "Your saved sign-in is still on this device. Connect to the internet to verify it." }, "Saved login · offline"),
+      el("button", { class: "ghost", onclick: retryStudentSessionRestore_ }, "Retry sign-in")
+    ];
   }
   return [
     AUTH_STUDENT
@@ -1750,16 +1795,11 @@ function adminEditor(key, cfg, slots) {
 function route() { if (location.hash === "#admin") showAdmin(); else showList(); }
 window.addEventListener("hashchange", route);
 route();
-restoreStudentSession_().then(restored => {
-  // The home page is already rendered. Update only the sign-in controls; do not
-  // reload exams and leaderboards or restart their loading animations.
-  AUTH_RESTORING = false;
-  refreshHomeAuthControls_();
-  if (restored) loadHomeCompletedExams(HOME_EXAMS);
-  else {
-    const personalHistory = document.getElementById("home-completed-exams");
-    if (personalHistory) personalHistory.remove();
-  }
+retryStudentSessionRestore_();
+// If the app was opened without internet, keep the saved token and silently
+// verify it as soon as the device comes back online.
+window.addEventListener("online", () => {
+  if (studentSessionToken_() && !AUTH_STUDENT) retryStudentSessionRestore_();
 });
 </script>
 
