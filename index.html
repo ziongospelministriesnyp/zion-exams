@@ -476,12 +476,15 @@ function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); windo
 async function api(body) {
   if (API_URL.indexOf("PASTE_") === 0) throw new Error("Add your Apps Script Web App URL in index.html (API_URL), ending in /exec.");
   const q = encodeURIComponent(JSON.stringify(body));
-  const sensitive = ["send_otp", "verify_otp", "register_student", "start", "switch_language", "save_progress"].includes(body.action);
+  // Only public, read-only requests may use GET. Keep student identity, answers,
+  // OTPs, certificates and admin passcodes out of query strings and URL logs.
+  const publicRead = ["exams", "leaderboard"].includes(body.action || "exams");
+  const useGet = publicRead && q.length < 3500;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   let r;
   try {
-    r = q.length < 3500 && !sensitive
+    r = useGet
       ? await fetch(API_URL + "?payload=" + q, { cache: "no-store", signal: controller.signal, redirect: "follow" })
       : await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: controller.signal, redirect: "follow" });
   } catch (e) {
