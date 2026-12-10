@@ -330,6 +330,7 @@ let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, 
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
 let AUTH_STUDENT = null;
 function studentSessionToken_() { try { return localStorage.getItem(STUDENT_SESSION_KEY_) || ""; } catch (e) { return ""; } }
+let AUTH_RESTORING = !!studentSessionToken_();
 function saveStudentSession_(response) {
   if (!response || !response.session_token || !response.student || !response.student.student_id) throw new Error("The server did not return a valid student session. Please try signing in again.");
   try { localStorage.setItem(STUDENT_SESSION_KEY_, response.session_token); }
@@ -583,6 +584,32 @@ function clearExamWatermark() { setExamWatermark(""); }
 
 function badgeEl(b) { return b ? el("span", { class: "badge " + b }, b === "gold" ? "Gold badge" : "Silver badge") : null; }
 
+
+function homeAuthControls_() {
+  if (AUTH_RESTORING) {
+    return [el("span", { class: "tag", title: "Checking the saved student login" }, "Checking login…")];
+  }
+  return [
+    AUTH_STUDENT
+      ? el("span", { class: "tag", title: "Signed in on this device" }, AUTH_STUDENT.name || AUTH_STUDENT.student_id)
+      : el("button", { class: "ghost", onclick: showStudentLogin }, "Student login"),
+    AUTH_STUDENT ? el("button", { class: "ghost", onclick: logoutStudentClient_ }, "Logout") : null,
+    el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"),
+    el("button", { class: "ghost", onclick: showProfile }, "My profile")
+  ].filter(Boolean);
+}
+function refreshHomeAuthControls_() {
+  const host = app.querySelector(".home-actions");
+  if (!host) return;
+  const pos = (S.avatar || {}).position || "after_title";
+  const actions = [
+    pos === "right_corner" ? avatarsEl(S.avatars, S.avatar) : null,
+    deferredInstallPrompt ? el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app") : null,
+    ...homeAuthControls_()
+  ];
+  host.replaceChildren(...actions.filter(Boolean));
+}
+
 // ---------- exam list ----------
 async function showList() {
   zionResetView("home");
@@ -590,12 +617,9 @@ async function showList() {
   const head = () => {
     const pos = (S.avatar || {}).position || "after_title", av = avatarsEl(S.avatars, S.avatar), title = el("h1", {}, S.title);
     const left = pos === "before_title" ? [av, title] : [title, pos === "after_title" ? av : null];
-    const actions = [pos === "right_corner" ? av : null, deferredInstallPrompt ? el("button", { class: "ghost", onclick: installApp }, "Install app") : null,
-      AUTH_STUDENT
-        ? el("span", { class: "tag", title: "Signed in on this device" }, AUTH_STUDENT.name || AUTH_STUDENT.student_id)
-        : el("button", { class: "ghost", onclick: showStudentLogin }, "Student login"),
-      AUTH_STUDENT ? el("button", { class: "ghost", onclick: logoutStudentClient_ }, "Logout") : null,
-      el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"), el("button", { class: "ghost", onclick: showProfile }, "My profile")];
+    const actions = [pos === "right_corner" ? av : null,
+      deferredInstallPrompt ? el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app") : null,
+      ...homeAuthControls_()];
     return [el("div", { class: "row home-header" },
       el("div", { class: "titlegrp" }, left),
       el("div", { class: "btns home-actions" }, actions)),
@@ -1674,8 +1698,11 @@ function adminEditor(key, cfg, slots) {
 function route() { if (location.hash === "#admin") showAdmin(); else showList(); }
 window.addEventListener("hashchange", route);
 route();
-restoreStudentSession_().then(restored => {
-  if (restored && location.hash !== "#admin") showList();
+restoreStudentSession_().then(() => {
+  // The home page is already rendered. Update only the sign-in controls; do not
+  // reload exams and leaderboards or restart their loading animations.
+  AUTH_RESTORING = false;
+  refreshHomeAuthControls_();
 });
 </script>
 
