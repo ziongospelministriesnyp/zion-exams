@@ -50,6 +50,7 @@ class MainActivity : Activity() {
                 if (app.querySelector(".home-header")) return "home";
                 var heading = app.querySelector("h1");
                 var title = heading ? heading.textContent.trim() : "";
+                if (!title && !app.querySelector(".meta")) return "home";
                 if (app.querySelector(".meta")) return "entry:" + title;
                 if (title === "My profile") return "profile";
                 if (title === "Admin") return "admin";
