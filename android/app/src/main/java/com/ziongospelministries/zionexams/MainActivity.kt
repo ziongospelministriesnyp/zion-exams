@@ -183,11 +183,11 @@ class MainActivity : Activity() {
                 view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
                 insets
             }
-            root.requestApplyInsets()
         } else {
             root.fitsSystemWindows = true
         }
         setContentView(root)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) root.requestApplyInsets()
 
         if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
             // Restored the current page.
