@@ -574,10 +574,14 @@ function topRankerPanel(exams) {
   const score = el("div", { class: "topper-score", "aria-live": "polite" });
   const update = x => {
     const t = x && x.top_ranker;
-    name.textContent = t && t.name ? t.name : "No Rank 1 result yet";
-    score.textContent = t && t.name
-      ? (t.final_score + " / " + t.total_marks + " marks · " + t.percent + "% · Live leaderboard")
-      : "The current first-place student will appear here after a result is graded.";
+    const names = t && Array.isArray(t.names) ? t.names.filter(Boolean) : (t && t.name ? [t.name] : []);
+    name.textContent = names.length ? names.join(" · ") : "No Rank 1 result yet";
+    if (names.length) {
+      const tie = names.length > 1 ? (" · Tie for Rank 1 (" + names.length + " students)") : "";
+      score.textContent = t.final_score + " / " + t.total_marks + " marks · " + t.percent + "%" + tie;
+    } else {
+      score.textContent = "The current first-place student will appear here after a result is graded.";
+    }
   };
   update(initial);
   select.addEventListener("change", () => {
@@ -596,8 +600,8 @@ function draw(exams, head) {
   exams = (exams || []).slice().sort((a,b) => (Number(a.display_order) || 999999) - (Number(b.display_order) || 999999));
   const cats = ["All", ...new Set(exams.flatMap(x => x.categories || []))];
   const chips = cats.length > 2 ? el("div", { class: "chips" }, cats.map(c => el("button", { class: c === cat ? "" : "ghost", onclick: () => { cat = c; draw(exams, head); } }, c))) : null;
-  const homeExams = exams.filter(x => x.show_on_home !== false && String(x.show_on_home || "yes").toLowerCase() !== "no");
-   const shown = homeExams.filter(x => cat === "All" || (x.categories || []).includes(cat));
+  const homeExams = exams.filter(x => x.show_on_home !== false && String(x.show_on_home == null ? "yes" : x.show_on_home).toLowerCase() !== "no");
+  const shown = homeExams.filter(x => cat === "All" || (x.categories || []).includes(cat));
   const locallyCompleted = completedExamIds_();
   const active = shown.filter(x => (!x.window || x.window.state !== "closed") && !locallyCompleted.has(x.exam_id));
   const completed = shown.filter(x => (x.window && x.window.state === "closed") || locallyCompleted.has(x.exam_id));
@@ -605,7 +609,7 @@ function draw(exams, head) {
   const completedBlock = completed.length ? el("div", { class: "completed-wrap" },
     el("div", { class: "section-heading" }, el("h2", {}, "Completed exams"), el("span", { class: "tag" }, String(completed.length))),
     ...completed.map((x,i) => examCard(x, true, i))) : null;
-  render(...head(), topRankerPanel(exams), chips,
+  render(...head(), topRankerPanel(homeExams), chips,
     el("div", { class: "section-heading" }, el("h2", {}, "All exams"), el("span", { class: "muted" }, String(active.length + completed.length) + " exams")),
     ...primary, completedBlock);
 }
