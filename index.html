@@ -893,7 +893,7 @@ function examCard(x, completed, orderIndex, attemptNumber, attemptsUsed, attempt
       el("div", { class: "btns" }, x.categories.map(c => el("span", { class: "tag" }, c)),
         wt ? el("span", { class: "tag" + (w.state === "open" ? "" : " req") }, wt) : null)),
     el("div", { class: "exam-actions" },
-      el("button", { disabled: !completed && w.state === "closed", onclick: () => showEntry(x, "start") }, completed ? "View result" : w.state === "closed" ? "Exam closed" : attemptLabel ? "Start " + attemptLabel : "Open exam"),
+      el("button", { disabled: !completed && examWindowClosed_(x), onclick: () => showEntry(x, "start") }, completed ? "View result" : examWindowClosed_(x) ? "Exam closed" : attemptLabel ? "Start " + attemptLabel : "Open exam"),
       el("button", { class: "ghost", onclick: () => showLeaderboard(x) }, "Leaderboard")));
   if (completed) {
     const wrap = el("details", { class: "card exam-card completed completed-collapsed", style: "--card-order:" + (orderIndex || 0) },
