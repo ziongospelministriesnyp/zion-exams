@@ -398,7 +398,7 @@ html.capture-suspected #curtain{display:flex!important}
 }
 
 
-/* Keep the username compact and the three account actions on one mobile row. */
+/* Put the signed-in name above the account actions on mobile. */
 @media(max-width:650px){
   .home-header .home-actions{
     flex:0 0 calc(100% + 76px);
@@ -406,24 +406,37 @@ html.capture-suspected #curtain{display:flex!important}
     max-width:none;
     margin-right:-76px;
     display:flex;
-    flex-wrap:nowrap;
+    flex-wrap:wrap;
     align-items:center;
-    gap:5px;
+    gap:7px 5px;
   }
   .home-header .home-actions .tag{
-    flex:0 1 auto;
-    width:auto;
+    order:-1;
+    flex:0 0 100%;
+    width:max-content;
     min-width:0;
-    max-width:22vw;
-    padding-left:6px;
-    padding-right:6px;
+    max-width:min(100%,92vw);
+    margin:0 auto 2px;
+    padding:7px 16px;
+    border:1px solid rgba(15,107,99,.22);
+    border-radius:999px;
+    background:linear-gradient(135deg,#0f6b63 0%,#163b52 100%);
+    color:#fff;
+    box-shadow:0 5px 14px rgba(15,59,82,.18),inset 0 1px 0 rgba(255,255,255,.2);
+    font-family:"Trebuchet MS","Segoe UI",sans-serif;
+    font-size:14px;
+    font-weight:800;
+    letter-spacing:.035em;
+    line-height:1.25;
+    text-align:center;
     white-space:nowrap;
     overflow:hidden;
     text-overflow:ellipsis;
     overflow-wrap:normal;
     word-break:normal;
   }
-  .home-header .home-actions>button{
+  .home-header .home-actions>button:not(.pwa-install){
+    order:0;
     flex:1 1 0;
     width:auto;
     min-width:0;
@@ -436,6 +449,15 @@ html.capture-suspected #curtain{display:flex!important}
     text-overflow:ellipsis;
     overflow-wrap:normal;
     word-break:normal;
+  }
+  .home-header .home-actions>.pwa-install{
+    flex:0 0 100%;
+    order:-2;
+  }
+  .home-header .home-actions .avs{
+    flex:0 0 100%;
+    order:-3;
+    justify-content:center;
   }
 }
 
