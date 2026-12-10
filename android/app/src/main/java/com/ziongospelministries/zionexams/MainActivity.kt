@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
+import android.view.WindowInsets
 import android.webkit.PermissionRequest
 import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
@@ -21,10 +21,12 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.net.http.SslError
 import android.widget.FrameLayout
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var backHandling = false
 
     companion object {
         private const val APP_URL = "https://ziongospelministriesnyp.github.io/zion-exams/"
@@ -159,13 +161,33 @@ class MainActivity : Activity() {
             ): Boolean = false
         }
 
-        setContentView(
-            webView,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+        // Respect status-bar, camera cutout and navigation-bar insets.
+        // Android 15 enforces edge-to-edge for apps targeting SDK 35, so place
+        // the WebView inside a padded root instead of letting it sit under system UI.
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(15, 107, 99))
+            addView(
+                webView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
             )
-        )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val safeInsets = insets.getInsets(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                )
+                view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
+                insets
+            }
+            root.requestApplyInsets()
+        } else {
+            root.fitsSystemWindows = true
+        }
+        setContentView(root)
 
         if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
             // Restored the current page.
@@ -192,10 +214,23 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
+        if (!::webView.isInitialized || backHandling) return
+        backHandling = true
+
+        // Let the single-page exam app restore its previous screen first.
+        // During an active exam it shows the existing submit/continue safeguard.
+        webView.evaluateJavascript(
+            "(function(){return typeof window.zionHandleAndroidBack === 'function' ? window.zionHandleAndroidBack() : 'unhandled';})()"
+        ) { result ->
+            backHandling = false
+            if (result != "\"handled\"") {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    // Never close the whole app on the first Back press.
+                    Toast.makeText(this, "You're at the first screen", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
