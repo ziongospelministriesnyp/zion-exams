@@ -324,13 +324,10 @@ let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, 
 // These details are entered when needed and remain only in the active page session.
 function getSavedIdentity_() { return {}; }
 function saveStudentIdentity_(_value) {}
-function completedExamIds_() {
-  try { const a = JSON.parse(localStorage.getItem("zion_completed_exams_v1") || "[]"); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); }
-}
-function rememberCompletedExam_(id) {
-  if (!id) return;
-  try { const a = Array.from(completedExamIds_()); if (!a.includes(id)) a.push(id); localStorage.setItem("zion_completed_exams_v1", JSON.stringify(a)); } catch (e) {}
-}
+// Completion history is student-specific and must not be stored in shared browser storage.
+// The home page classifies exams only by their global availability window.
+// Individual attempt limits and prior results are checked securely by the server.
+function rememberCompletedExam_(_id) {}
 
 // Sound and vibration are always enabled. Mobile browsers still require a real
 // user gesture before Web Audio can start; the first tap unlocks the audio engine.
@@ -631,12 +628,11 @@ function draw(exams, head) {
   const cats = ["All", ...new Set(exams.flatMap(x => x.categories || []))];
   const chips = cats.length > 2 ? el("div", { class: "chips" }, cats.map(c => el("button", { class: c === cat ? "" : "ghost", onclick: () => { cat = c; draw(exams, head); } }, c))) : null;
   const shown = exams.filter(x => cat === "All" || (x.categories || []).includes(cat));
-  const locallyCompleted = completedExamIds_();
-  const active = shown.filter(x => (!x.window || x.window.state !== "closed") && !locallyCompleted.has(x.exam_id));
-  const completed = shown.filter(x => (x.window && x.window.state === "closed") || locallyCompleted.has(x.exam_id));
-  const primary = active.length ? active.map((x,i) => examCard(x, false, i)) : [el("p", { class: "muted" }, "No open or upcoming exams. Check the completed section below.")];
+  const active = shown.filter(x => !x.window || x.window.state !== "closed");
+  const completed = shown.filter(x => x.window && x.window.state === "closed");
+  const primary = active.length ? active.map((x,i) => examCard(x, false, i)) : [el("p", { class: "muted" }, "No open or upcoming exams. Check closed exams below.")];
   const completedBlock = completed.length ? el("div", { class: "completed-wrap" },
-    el("div", { class: "section-heading" }, el("h2", {}, "Completed exams"), el("span", { class: "tag" }, String(completed.length))),
+    el("div", { class: "section-heading" }, el("h2", {}, "Closed exams"), el("span", { class: "tag" }, String(completed.length))),
     ...completed.map((x,i) => examCard(x, true, i))) : null;
   render(...head(), topRankerPanel(exams), chips,
     el("div", { class: "section-heading" }, el("h2", {}, "All exams"), el("span", { class: "muted" }, String(active.length + completed.length) + " exams")),
