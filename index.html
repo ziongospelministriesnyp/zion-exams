@@ -802,7 +802,7 @@ function showEntry(x, mode, note, roll) {
       note ? el("p", { class: "okmsg" }, note) : null,
       roll ? el("div", { class: "rollbox" }, el("small", {}, "Your roll number"), el("b", {}, roll)) : null,
       w.state === "upcoming" ? el("div", { class: "alert" }, "This exam opens on " + fmtDay(w.from) + ".") : null,
-      w.state === "closed" ? el("div", { class: "alert" }, "This exam is closed. Enter your details to view an existing result.") : null,
+      w.state === "closed" ? el("div", { class: "alert" }, AUTH_STUDENT ? "This exam is closed. Your existing result will appear if you have an attempt." : "This exam is closed. Enter your details to view an existing result.") : null,
       x.anti_cheat ? el("div", { class: "alert red" }, "Security: leaving this page can trigger a warning. Repeated exits may submit your exam automatically.") : null,
       x.block_screenshots ? el("div", { class: "alert" }, "Mobile anti-cheat deterrence is enabled. The app records browser-detectable interruptions and shortcuts, hides the exam when the app loses focus, and uses your name/roll watermark. System-level phone screenshots cannot be completely blocked by a website or PWA.") : null,
       x.negative_marks > 0 ? el("div", { class: "alert" }, "Default negative marking: −" + x.negative_marks + " for a wrong MCQ. A question can override this amount; its exact penalty is shown beside the question. Blank answers and paragraph questions are not penalized.") : null,
