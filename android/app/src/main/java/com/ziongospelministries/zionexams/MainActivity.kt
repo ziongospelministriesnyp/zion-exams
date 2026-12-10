@@ -223,7 +223,9 @@ class MainActivity : Activity() {
             "(function(){return typeof window.zionHandleAndroidBack === 'function' ? window.zionHandleAndroidBack() : 'unhandled';})()"
         ) { result ->
             backHandling = false
-            if (result != "\"handled\"") {
+            if (result == "\"home\"") {
+                Toast.makeText(this, "You're at the first screen", Toast.LENGTH_SHORT).show()
+            } else if (result != "\"handled\"") {
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
