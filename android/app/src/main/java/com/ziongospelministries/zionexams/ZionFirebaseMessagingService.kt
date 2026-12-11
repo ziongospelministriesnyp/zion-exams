@@ -12,7 +12,7 @@ import com.google.firebase.messaging.RemoteMessage
 class ZionFirebaseMessagingService : FirebaseMessagingService() {
 
     companion object {
-        const val CHANNEL_ID = "zion_exam_announcements"
+        const val CHANNEL_ID = "zion_exam_announcements_v2"
     }
 
     override fun onNewToken(token: String) {
@@ -76,6 +76,11 @@ class ZionFirebaseMessagingService : FirebaseMessagingService() {
             .setCategory(Notification.CATEGORY_MESSAGE)
 
         if (pendingIntent != null) builder.setContentIntent(pendingIntent)
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            builder.setVibrate(longArrayOf(0, 500, 250, 500))
+        }
 
         val notification = builder.build()
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
