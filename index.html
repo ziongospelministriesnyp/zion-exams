@@ -774,8 +774,12 @@ async function enableZionWebPush_() {
   if (!("Notification" in window) || !("serviceWorker" in navigator) || !window.firebase) {
     throw new Error("This browser does not support Firebase Web Push. Try an updated Chrome or Edge browser.");
   }
+  // Request permission immediately during the button click, before awaiting SDK checks.
+  const permissionRequest = Notification.permission === "granted"
+    ? Promise.resolve("granted")
+    : Notification.requestPermission();
   if (!(await firebase.messaging.isSupported())) throw new Error("Web Push is not supported by this browser.");
-  const permission = await Notification.requestPermission();
+  const permission = await permissionRequest;
   if (permission !== "granted") throw new Error("Notification permission was not granted. Enable it in your browser settings.");
   const appInstance = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
   const messaging = firebase.messaging(appInstance);
