@@ -19,7 +19,7 @@ class ZionFirebaseMessagingService : FirebaseMessagingService() {
         super.onNewToken(token)
         // Subscribe refreshed installations to the broadcast topic.
         com.google.firebase.messaging.FirebaseMessaging.getInstance()
-            .subscribeToTopic("zion-exams-all")
+            .subscribeToTopic("zion-exams-test")
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
