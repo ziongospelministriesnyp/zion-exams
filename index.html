@@ -2231,9 +2231,12 @@ window.addEventListener("online", () => {
     document.body.appendChild(overlay);
   }
   function checkLegacyApkUpdate_(){
-    var match=(navigator.userAgent||"").match(/ZIONEXAMS-ANDROID\\/([0-9]+(?:\\.[0-9]+)*)/);
-    if(!match)return; // Normal browsers and installed PWAs are not APKs.
-    var installedVersion=match[1];
+    var marker="ZIONEXAMS-ANDROID/";
+    var userAgent=navigator.userAgent||"";
+    var markerIndex=userAgent.indexOf(marker);
+    if(markerIndex<0)return; // Normal browsers and installed PWAs are not APKs.
+    var installedVersion=userAgent.substring(markerIndex+marker.length).split(/[ ;)]/)[0];
+    if(!installedVersion||installedVersion.split(".").some(function(part){return part===""||isNaN(Number(part));}))return;
     if(compareVersionStrings_(installedVersion,"1.0.2")>=0)return; // New APKs use native updater.
     var now=Date.now(),last=0;
     try{last=parseInt(localStorage.getItem("zion_apk_update_last_check")||"0",10)||0;}catch(_){}
@@ -2250,11 +2253,13 @@ window.addEventListener("online", () => {
       var download="";
       var assets=Array.isArray(release.assets)?release.assets:[];
       assets.forEach(function(asset){
-        if(asset&&asset.name==="ZION-EXAMS.apk"&&/^https:\\/\\/github\\.com\\//.test(asset.browser_download_url||"")){
-          download=asset.browser_download_url;
+        var assetUrl=asset&&asset.browser_download_url||"";
+        if(asset&&asset.name==="ZION-EXAMS.apk"&&assetUrl.indexOf("https://github.com/")===0){
+          download=assetUrl;
         }
       });
-      if(!download&&/^https:\\/\\/github\\.com\\//.test(release.html_url||""))download=release.html_url;
+      var releaseUrl=release.html_url||"";
+      if(!download&&releaseUrl.indexOf("https://github.com/")===0)download=releaseUrl;
       if(!download)return;
       var dismissedUntil=0;
       try{dismissedUntil=parseInt(localStorage.getItem("zion_apk_update_dismissed_"+latest)||"0",10)||0;}catch(_){}
