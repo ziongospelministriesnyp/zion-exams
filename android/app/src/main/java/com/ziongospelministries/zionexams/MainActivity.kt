@@ -1,5 +1,6 @@
 package com.ziongospelministries.zionexams
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import java.net.URL
@@ -7,6 +8,7 @@ import java.net.HttpURLConnection
 import org.json.JSONObject
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -29,6 +31,7 @@ import android.net.http.SslError
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -257,10 +260,36 @@ class MainActivity : Activity() {
         checkForAppUpdate()
     }
 
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                ZionFirebaseMessagingService.CHANNEL_ID,
+                "ZION EXAMS announcements",
+                android.app.NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Exam updates and announcements from ZION EXAMS"
+            }
+            getSystemService(android.app.NotificationManager::class.java)
+                .createNotificationChannel(channel)
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        createNotificationChannel()
+        requestNotificationPermissionIfNeeded()
+        FirebaseMessaging.getInstance().subscribeToTopic("zion-exams-all")
         enforceScreenCaptureProtection()
         window.statusBarColor = Color.rgb(15, 107, 99)
         window.navigationBarColor = Color.rgb(20, 33, 61)
