@@ -37,7 +37,7 @@ class MainActivity : Activity() {
     private var lastHomeBackPressedAt = 0L
     private var backInvokedCallback: OnBackInvokedCallback? = null
     private var updateCheckInProgress = false
-    private var lastUpdateCheckElapsed = 0L
+    private var lastUpdateCheckElapsed = -1L
     private var promptedUpdateVersion: String? = null
 
 
@@ -130,7 +130,7 @@ class MainActivity : Activity() {
         if (updateCheckInProgress) return
 
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastUpdateCheckElapsed < 6 * 60 * 60 * 1000L) return
+        if (lastUpdateCheckElapsed >= 0L && now - lastUpdateCheckElapsed < 6 * 60 * 60 * 1000L) return
         lastUpdateCheckElapsed = now
         updateCheckInProgress = true
 
