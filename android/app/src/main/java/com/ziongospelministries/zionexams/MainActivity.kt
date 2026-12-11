@@ -111,15 +111,30 @@ class MainActivity : Activity() {
         """.trimIndent()
     }
 
+    /**
+     * Apply screenshot and screen-recording protection to the entire native Activity.
+     * All WebView pages are hosted in this Activity, so this covers every in-app screen.
+     */
+    private fun enforceScreenCaptureProtection() {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+
+        // Android 13+ can also omit this Activity's preview from the Recents screen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Re-assert the secure flag whenever the app returns to the foreground.
+        enforceScreenCaptureProtection()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Android screenshot/recording deterrent. This is not a guarantee against every capture path.
-        window.setFlags(
-            android.view.WindowManager.LayoutParams.FLAG_SECURE,
-            android.view.WindowManager.LayoutParams.FLAG_SECURE
-        )
+        enforceScreenCaptureProtection()
         window.statusBarColor = Color.rgb(15, 107, 99)
         window.navigationBarColor = Color.rgb(20, 33, 61)
 
