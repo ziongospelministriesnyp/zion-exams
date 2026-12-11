@@ -2,6 +2,10 @@ package com.ziongospelministries.zionexams
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import java.net.URL
+import java.net.HttpURLConnection
+import org.json.JSONObject
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -32,11 +36,18 @@ class MainActivity : Activity() {
     private var backHandling = false
     private var lastHomeBackPressedAt = 0L
     private var backInvokedCallback: OnBackInvokedCallback? = null
+    private var updateCheckInProgress = false
+    private var lastUpdateCheckElapsed = -1L
+    private var promptedUpdateVersion: String? = null
+
 
     companion object {
         private const val APP_URL = "https://ziongospelministriesnyp.github.io/zion-exams/"
         private const val APP_HOST = "ziongospelministriesnyp.github.io"
         private const val FILE_CHOOSER_REQUEST = 4107
+        private const val LATEST_RELEASE_API = "https://api.github.com/repos/ziongospelministriesnyp/zion-exams/releases/latest"
+        private const val UPDATE_PREFS = "zion_app_updates"
+        private const val KEY_DISMISSED_UPDATE = "dismissed_release_version"
 
         // Compatibility for the currently published website version, which does not
         // yet expose its own in-app Back handler. This wraps only the main app renderer.
@@ -112,6 +123,121 @@ class MainActivity : Activity() {
     }
 
     /**
+     * Check the latest published GitHub Release. This is an update prompt only:
+     * Android still asks the user to approve installation of the downloaded APK.
+     */
+    private fun checkForAppUpdate() {
+        if (updateCheckInProgress) return
+
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastUpdateCheckElapsed >= 0L && now - lastUpdateCheckElapsed < 6 * 60 * 60 * 1000L) return
+        lastUpdateCheckElapsed = now
+        updateCheckInProgress = true
+
+        Thread {
+            var latestVersion: String? = null
+            var releasePageUrl: String? = null
+            var apkDownloadUrl: String? = null
+
+            try {
+                val connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 7000
+                    readTimeout = 7000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    setRequestProperty("User-Agent", "ZION-EXAMS-Android")
+                }
+
+                try {
+                    if (connection.responseCode == HttpURLConnection.HTTP_OK) {
+                        val json = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+                            JSONObject(it.readText())
+                        }
+                        latestVersion = json.optString("tag_name")
+                            .removePrefix("v")
+                            .takeIf { it.isNotBlank() }
+                        releasePageUrl = json.optString("html_url")
+                            .takeIf { it.startsWith("https://github.com/") }
+
+                        val assets = json.optJSONArray("assets")
+                        if (assets != null) {
+                            for (index in 0 until assets.length()) {
+                                val asset = assets.optJSONObject(index) ?: continue
+                                if (asset.optString("name") == "ZION-EXAMS.apk") {
+                                    apkDownloadUrl = asset.optString("browser_download_url")
+                                        .takeIf { it.startsWith("https://github.com/") }
+                                    break
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (_: Exception) {
+                // Update checks are best-effort. Never interrupt an exam or app launch.
+            }
+
+            runOnUiThread {
+                updateCheckInProgress = false
+                val version = latestVersion ?: return@runOnUiThread
+                val pageUrl = releasePageUrl ?: return@runOnUiThread
+                val downloadUrl = apkDownloadUrl ?: pageUrl
+                val currentVersion = installedVersionName()
+                if (compareVersionNumbers(version, currentVersion) <= 0) return@runOnUiThread
+                if (promptedUpdateVersion == version) return@runOnUiThread
+
+                val preferences = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
+                if (preferences.getString(KEY_DISMISSED_UPDATE, null) == version) return@runOnUiThread
+                if (isFinishing || isDestroyed) return@runOnUiThread
+
+                promptedUpdateVersion = version
+                val dialog = AlertDialog.Builder(this)
+                    .setTitle("New ZION EXAMS update")
+                    .setMessage(
+                        "Version $version is available. Download the latest security and app improvements."
+                    )
+                    .setNegativeButton("Later") { _, _ ->
+                        preferences.edit().putString(KEY_DISMISSED_UPDATE, version).apply()
+                    }
+                    .setPositiveButton("Download update") { _, _ ->
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)))
+                        } catch (_: Exception) {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl)))
+                        }
+                    }
+                    .create()
+
+                dialog.setOnShowListener {
+                    dialog.window?.addFlags(
+                        android.view.WindowManager.LayoutParams.FLAG_SECURE
+                    )
+                }
+                dialog.show()
+            }
+        }.start()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedVersionName(): String {
+        return packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
+    }
+
+    private fun compareVersionNumbers(left: String, right: String): Int {
+        val leftParts = left.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+        val rightParts = right.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+        val count = maxOf(leftParts.size, rightParts.size)
+        for (index in 0 until count) {
+            val a = leftParts.getOrElse(index) { 0 }
+            val b = rightParts.getOrElse(index) { 0 }
+            if (a != b) return a.compareTo(b)
+        }
+        return 0
+    }
+
+    /**
      * Apply screenshot and screen-recording protection to the entire native Activity.
      * All WebView pages are hosted in this Activity, so this covers every in-app screen.
      */
@@ -128,6 +254,7 @@ class MainActivity : Activity() {
         super.onResume()
         // Re-assert the secure flag whenever the app returns to the foreground.
         enforceScreenCaptureProtection()
+        checkForAppUpdate()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
