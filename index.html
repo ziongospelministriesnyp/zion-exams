@@ -2238,6 +2238,21 @@ window.addEventListener("online", () => {
     var installedVersion=userAgent.substring(markerIndex+marker.length).split(/[ ;)]/)[0];
     if(!installedVersion||installedVersion.split(".").some(function(part){return part===""||isNaN(Number(part));}))return;
     if(compareVersionStrings_(installedVersion,"1.0.2")>=0)return; // New APKs use native updater.
+    var examBar=document.getElementById("bar");
+    if(examBar&&!examBar.hidden){
+      if(!window.__zionLegacyUpdateObserver){
+        var observer=new MutationObserver(function(){
+          if(examBar.hidden){
+            observer.disconnect();
+            window.__zionLegacyUpdateObserver=null;
+            checkLegacyApkUpdate_();
+          }
+        });
+        observer.observe(examBar,{attributes:true,attributeFilter:["hidden"]});
+        window.__zionLegacyUpdateObserver=observer;
+      }
+      return; // Never interrupt an active examination.
+    }
     var now=Date.now(),last=0;
     try{last=parseInt(localStorage.getItem("zion_apk_update_last_check")||"0",10)||0;}catch(_){}
     if(now-last<6*60*60*1000)return;
