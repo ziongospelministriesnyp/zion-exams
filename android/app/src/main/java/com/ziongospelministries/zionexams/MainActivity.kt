@@ -324,7 +324,7 @@ class MainActivity : Activity() {
 
         createNotificationChannel()
         requestNotificationPermissionIfNeeded()
-        FirebaseMessaging.getInstance().subscribeToTopic("zion-exams-all")
+        FirebaseMessaging.getInstance().subscribeToTopic("zion-exams-test")
         enforceScreenCaptureProtection()
         window.statusBarColor = Color.rgb(15, 107, 99)
         window.navigationBarColor = Color.rgb(20, 33, 61)
