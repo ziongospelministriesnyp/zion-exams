@@ -741,7 +741,7 @@ async function api(body) {
 
 
 const WEB_PUSH_TOKEN_KEY_ = "zion_web_push_token_v1";
-function isZionAndroidApp_() { return /ZIONEXAMS-ANDROID\\//i.test(navigator.userAgent || ""); }
+function isZionAndroidApp_() { return (navigator.userAgent || "").includes("ZIONEXAMS-ANDROID/"); }
 
 function showZionWebPushToast_(title, body) {
   const old = document.getElementById("zion-web-push-toast");
@@ -801,7 +801,6 @@ function webPushControl_() {
   let token = "";
   try { token = localStorage.getItem(WEB_PUSH_TOKEN_KEY_) || ""; } catch (_) {}
   return el("button", { class: "ghost", disabled: !!token, onclick: async () => {
-    const control = app.querySelector(".home-actions button[aria-label='Enable notifications']");
     try { await enableZionWebPush_(); }
     catch (e) { showZionWebPushToast_("Notifications", e.message || "Could not enable notifications."); }
   }, "aria-label": token ? "Notifications enabled" : "Enable notifications" }, token ? "Notifications on" : "Enable notifications");
@@ -919,6 +918,7 @@ function homeAuthControls_() {
     AUTH_STUDENT
       ? el("span", { class: "tag", title: "Signed in on this device" }, AUTH_STUDENT.name || AUTH_STUDENT.student_id)
       : el("button", { class: "ghost", onclick: showStudentLogin }, "Student login"),
+    webPushControl_(),
     AUTH_STUDENT ? el("button", { class: "ghost", onclick: logoutStudentClient_ }, "Logout") : null,
     el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"),
     el("button", { class: "ghost", onclick: showProfile }, "My profile")
