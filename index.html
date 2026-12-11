@@ -839,7 +839,11 @@ function homeAuthControls_() {
       : el("button", { class: "ghost", onclick: showStudentLogin }, "Student login"),
     AUTH_STUDENT ? el("button", { class: "ghost", onclick: logoutStudentClient_ }, "Logout") : null,
     el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"),
-    el("button", { class: "ghost", onclick: showProfile }, "My profile")
+    el("button", { class: "ghost", onclick: showProfile }, "My profile"),
+    // Android-only self-device diagnostics. The native bridge does not exist in browsers.
+    window.ZionFirebaseDiagnostics
+      ? el("button", { class: "ghost", onclick: () => window.ZionFirebaseDiagnostics.showDeviceIds() }, "Firebase device IDs")
+      : null
   ].filter(Boolean);
 }
 function refreshHomeAuthControls_() {
