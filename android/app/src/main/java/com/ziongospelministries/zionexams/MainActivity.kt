@@ -48,6 +48,10 @@ class MainActivity : Activity() {
     private var notificationReceiverRegistered = false
     private val notificationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true) {
+                checkForAppUpdate(force = true)
+                return
+            }
             val title = intent?.getStringExtra("title") ?: "ZION EXAMS"
             val body = intent?.getStringExtra("body") ?: "You have a new announcement."
             Toast.makeText(this@MainActivity, "$title: $body", Toast.LENGTH_LONG).show()
@@ -58,6 +62,7 @@ class MainActivity : Activity() {
     companion object {
         @Volatile var isVisible = false
         const val ACTION_SHOW_IN_APP_NOTIFICATION = "com.ziongospelministries.zionexams.SHOW_IN_APP_NOTIFICATION"
+        const val EXTRA_OPEN_UPDATE = "com.ziongospelministries.zionexams.OPEN_UPDATE"
         private const val APP_URL = "https://ziongospelministriesnyp.github.io/zion-exams/"
         private const val APP_HOST = "ziongospelministriesnyp.github.io"
         private const val FILE_CHOOSER_REQUEST = 4107
@@ -142,11 +147,11 @@ class MainActivity : Activity() {
      * Check the latest published GitHub Release. This is an update prompt only:
      * Android still asks the user to approve installation of the downloaded APK.
      */
-    private fun checkForAppUpdate() {
+    private fun checkForAppUpdate(force: Boolean = false) {
         if (updateCheckInProgress) return
 
         val now = android.os.SystemClock.elapsedRealtime()
-        if (lastUpdateCheckElapsed >= 0L && now - lastUpdateCheckElapsed < 6 * 60 * 60 * 1000L) return
+        if (!force && lastUpdateCheckElapsed >= 0L && now - lastUpdateCheckElapsed < 6 * 60 * 60 * 1000L) return
         lastUpdateCheckElapsed = now
         updateCheckInProgress = true
 
@@ -205,7 +210,7 @@ class MainActivity : Activity() {
                 if (promptedUpdateVersion == version) return@runOnUiThread
 
                 val preferences = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
-                if (preferences.getString(KEY_DISMISSED_UPDATE, null) == version) return@runOnUiThread
+                if (!force && preferences.getString(KEY_DISMISSED_UPDATE, null) == version) return@runOnUiThread
                 if (isFinishing || isDestroyed) return@runOnUiThread
 
                 promptedUpdateVersion = version
@@ -217,7 +222,7 @@ class MainActivity : Activity() {
                     .setNegativeButton("Later") { _, _ ->
                         preferences.edit().putString(KEY_DISMISSED_UPDATE, version).apply()
                     }
-                    .setPositiveButton("Download update") { _, _ ->
+                    .setPositiveButton("Update now") { _, _ ->
                         try {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)))
                         } catch (_: Exception) {
@@ -534,6 +539,17 @@ class MainActivity : Activity() {
             // Restored the current page.
         } else {
             webView.loadUrl(APP_URL)
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true) {
+            webView.post { checkForAppUpdate(force = true) }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true) {
+            checkForAppUpdate(force = true)
         }
     }
 
