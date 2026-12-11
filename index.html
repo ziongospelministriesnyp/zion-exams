@@ -462,6 +462,9 @@ html.capture-suspected #curtain{display:flex!important}
 }
 
 </style>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script src="./firebase-config.js"></script>
 </head>
 <body>
 <div id="bg"></div>
@@ -545,6 +548,17 @@ async function retryStudentSessionRestore_() {
   return restored;
 }
 async function logoutStudentClient_() {
+  let pushToken = "";
+  try { pushToken = localStorage.getItem(WEB_PUSH_TOKEN_KEY_) || ""; } catch (_) {}
+  if (pushToken && studentSessionToken_()) {
+    try { await api({ action: "unregister_web_push", push_token: pushToken }); } catch (e) {}
+  }
+  try {
+    if (window.firebase && firebase.apps.length && firebase.messaging.isSupported) {
+      await firebase.messaging().deleteToken();
+    }
+  } catch (e) {}
+  try { localStorage.removeItem(WEB_PUSH_TOKEN_KEY_); } catch (_) {}
   try { if (studentSessionToken_()) await api({ action: "logout" }); } catch (e) {}
   clearStudentSession_(); showList();
 }
@@ -700,7 +714,7 @@ function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); windo
 // Keep small, read-only requests on GET. Mutating and identity-sensitive actions use POST.
 async function api(body) {
   if (API_URL.indexOf("PASTE_") === 0) throw new Error("Add your Apps Script Web App URL in index.html (API_URL), ending in /exec.");
-  const sessionActions = ["start", "switch_language", "save_progress", "submit", "verify_cert", "result", "profile", "session_me", "logout"];
+  const sessionActions = ["start", "switch_language", "save_progress", "submit", "verify_cert", "result", "profile", "session_me", "logout", "register_web_push", "unregister_web_push"];
   const token = sessionActions.includes(body.action) ? studentSessionToken_() : "";
   const requestBody = token ? Object.assign({}, body, { session_token: token }) : body;
   const q = encodeURIComponent(JSON.stringify(requestBody));
@@ -723,6 +737,74 @@ async function api(body) {
   try { d = await r.json(); } catch (e) { throw new Error("The server returned an unreadable response. Deploy the latest Apps Script as a Web App with access set to Anyone and Execute as: Me."); }
   if (!d || typeof d !== "object") throw new Error("The exam server returned an invalid response.");
   return d;
+}
+
+
+const WEB_PUSH_TOKEN_KEY_ = "zion_web_push_token_v1";
+function isZionAndroidApp_() { return /ZIONEXAMS-ANDROID\\//i.test(navigator.userAgent || ""); }
+
+function showZionWebPushToast_(title, body) {
+  const old = document.getElementById("zion-web-push-toast");
+  if (old) old.remove();
+  const box = document.createElement("div");
+  box.id = "zion-web-push-toast";
+  box.setAttribute("role", "status");
+  box.setAttribute("aria-live", "polite");
+  box.style.cssText = "position:fixed;left:14px;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:13000;max-width:460px;margin:0 auto;padding:13px 15px;border-radius:13px;background:#14213d;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.28);font:600 14px/1.45 system-ui,sans-serif;display:flex;gap:10px;align-items:flex-start";
+  const text = document.createElement("div");
+  const h = document.createElement("div"); h.textContent = title || "ZION EXAMS";
+  h.style.fontWeight = "800";
+  const b = document.createElement("div"); b.textContent = body || "";
+  text.append(h,b);
+  const close = document.createElement("button");
+  close.type = "button"; close.textContent = "×"; close.setAttribute("aria-label","Dismiss");
+  close.style.cssText = "margin-left:auto;min-width:28px;min-height:28px;padding:0;border:0;background:transparent;color:#fff;font-size:22px";
+  close.addEventListener("click",()=>box.remove());
+  box.append(text,close); document.body.appendChild(box);
+  window.setTimeout(()=>box.remove(),9000);
+}
+
+async function enableZionWebPush_() {
+  if (!AUTH_STUDENT || !studentSessionToken_()) throw new Error("Please sign in as a student before enabling notifications.");
+  const cfg = window.ZION_FIREBASE_CONFIG || {};
+  const vapid = window.ZION_FIREBASE_VAPID_KEY || "";
+  if (!cfg.appId || String(cfg.appId).includes("PASTE_") || !vapid || vapid.includes("PASTE_")) {
+    throw new Error("Web Push setup is not finished yet. The Firebase Web app ID and public VAPID key still need to be added.");
+  }
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !window.firebase) {
+    throw new Error("This browser does not support Firebase Web Push. Try an updated Chrome or Edge browser.");
+  }
+  if (!(await firebase.messaging.isSupported())) throw new Error("Web Push is not supported by this browser.");
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Notification permission was not granted. Enable it in your browser settings.");
+  const appInstance = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+  const messaging = firebase.messaging(appInstance);
+  const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+  const token = await messaging.getToken({ vapidKey: vapid, serviceWorkerRegistration: registration });
+  if (!token) throw new Error("Firebase did not return a browser notification token.");
+  const result = await api({ action: "register_web_push", push_token: token, platform: "web" });
+  if (!result.ok) throw new Error(result.error || "Could not register this browser for notifications.");
+  try { localStorage.setItem(WEB_PUSH_TOKEN_KEY_, token); } catch (_) {}
+  if (!window.__zionWebPushOnMessageBound) {
+    messaging.onMessage(payload => {
+      const data = payload && payload.data ? payload.data : {};
+      showZionWebPushToast_(data.title || "ZION EXAMS", data.body || "You have a new announcement.");
+    });
+    window.__zionWebPushOnMessageBound = true;
+  }
+  showZionWebPushToast_("Notifications enabled", "This browser can now receive ZION EXAMS announcements.");
+  refreshHomeAuthControls_();
+}
+
+function webPushControl_() {
+  if (!AUTH_STUDENT || isZionAndroidApp_()) return null;
+  let token = "";
+  try { token = localStorage.getItem(WEB_PUSH_TOKEN_KEY_) || ""; } catch (_) {}
+  return el("button", { class: "ghost", disabled: !!token, onclick: async () => {
+    const control = app.querySelector(".home-actions button[aria-label='Enable notifications']");
+    try { await enableZionWebPush_(); }
+    catch (e) { showZionWebPushToast_("Notifications", e.message || "Could not enable notifications."); }
+  }, "aria-label": token ? "Notifications enabled" : "Enable notifications" }, token ? "Notifications on" : "Enable notifications");
 }
 
 // ---------- theme ----------
