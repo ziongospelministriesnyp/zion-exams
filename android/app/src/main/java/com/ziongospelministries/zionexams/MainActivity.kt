@@ -12,6 +12,9 @@ import android.content.Context
 import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -69,6 +72,7 @@ class MainActivity : Activity() {
         private const val LATEST_RELEASE_API = "https://api.github.com/repos/ziongospelministriesnyp/zion-exams/releases/latest"
         private const val UPDATE_PREFS = "zion_app_updates"
         private const val KEY_DISMISSED_UPDATE = "dismissed_release_version"
+        private const val UPDATE_APK_FILE = "zion-exams-update.apk"
 
         // Compatibility for the currently published website version, which does not
         // yet expose its own in-app Back handler. This wraps only the main app renderer.
@@ -223,11 +227,7 @@ class MainActivity : Activity() {
                         preferences.edit().putString(KEY_DISMISSED_UPDATE, version).apply()
                     }
                     .setPositiveButton("Update now") { _, _ ->
-                        try {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)))
-                        } catch (_: Exception) {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl)))
-                        }
+                        downloadAndInstallUpdate(downloadUrl, pageUrl)
                     }
                     .create()
 
@@ -239,6 +239,57 @@ class MainActivity : Activity() {
                 dialog.show()
             }
         }.start()
+    }
+
+    private fun downloadAndInstallUpdate(downloadUrl: String, releasePageUrl: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            val settingsIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + packageName))
+            startActivity(settingsIntent)
+            Toast.makeText(this, "Allow installs for ZION EXAMS, then tap Update again.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "Downloading update…", Toast.LENGTH_LONG).show()
+        Thread {
+            var apk: File? = null
+            try {
+                val parsed = Uri.parse(downloadUrl)
+                val host = parsed.host ?: ""
+                require(parsed.scheme == "https" && (host.endsWith("github.com") || host.endsWith("githubusercontent.com") || host.endsWith("githubassets.com")))
+                val connection = URL(downloadUrl).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 30000
+                val target = File(cacheDir, UPDATE_APK_FILE)
+                if (target.exists()) target.delete()
+                connection.inputStream.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                connection.disconnect()
+                require(target.length() > 1024L)
+                target.inputStream().use { input -> require(input.read() == 0x50 && input.read() == 0x4b) }
+                apk = target
+                runOnUiThread {
+                    try {
+                        val uri = FileProvider.getUriForFile(this, packageName + ".fileprovider", target)
+                        val install = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(install)
+                    } catch (error: Exception) {
+                        target.delete()
+                        Toast.makeText(this, "Could not open installer: " + error.message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (_: Exception) {
+                apk?.delete()
+                runOnUiThread {
+                    Toast.makeText(this, "Update download failed. Opening release page.", Toast.LENGTH_LONG).show()
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(releasePageUrl)))
+                }
+            }
+        }.start()
+    }
+
+    private fun cleanTemporaryUpdateApk() {
+        try { File(cacheDir, UPDATE_APK_FILE).delete() } catch (_: Exception) { }
     }
 
     @Suppress("DEPRECATION")
@@ -329,6 +380,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        cleanTemporaryUpdateApk()
         createNotificationChannel()
         requestNotificationPermissionIfNeeded()
         FirebaseMessaging.getInstance().subscribeToTopic("zion-exams-all")
