@@ -2177,6 +2177,117 @@ window.addEventListener("online", () => {
   }
   window.addEventListener("offline",connectivity);
   window.addEventListener("online",connectivity);
+
+  // Older native APKs (v1.0.0) do not contain the native update checker.
+  // Their WebView identifies itself with this legacy suffix. New APK builds
+  // report their real version and use the native updater instead.
+  function compareVersionStrings_(a,b){
+    var aa=String(a||"0").split(".").map(function(x){return parseInt(x,10)||0;});
+    var bb=String(b||"0").split(".").map(function(x){return parseInt(x,10)||0;});
+    for(var i=0;i<Math.max(aa.length,bb.length);i++){
+      var av=aa[i]||0,bv=bb[i]||0;
+      if(av!==bv)return av>bv?1:-1;
+    }
+    return 0;
+  }
+  function showLegacyApkUpdate_(version,downloadUrl){
+    if(document.getElementById("zion-apk-update-overlay"))return;
+    var overlay=document.createElement("div");
+    overlay.id="zion-apk-update-overlay";
+    overlay.setAttribute("role","dialog");
+    overlay.setAttribute("aria-modal","true");
+    overlay.setAttribute("aria-labelledby","zion-apk-update-title");
+    overlay.style.cssText="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(8,18,35,.72);font-family:system-ui,-apple-system,Segoe UI,sans-serif;";
+    var card=document.createElement("div");
+    card.style.cssText="width:min(100%,380px);padding:25px 22px;border-radius:18px;background:#fff;color:#14213d;box-shadow:0 18px 55px rgba(0,0,0,.3);text-align:center;";
+    var title=document.createElement("h2");
+    title.id="zion-apk-update-title";
+    title.textContent="New ZION EXAMS update";
+    title.style.cssText="margin:0 0 12px;font-size:21px;";
+    var detail=document.createElement("p");
+    detail.textContent="Version "+version+" is available with important security and app improvements. Update your ZION EXAMS application.";
+    detail.style.cssText="margin:0 0 20px;font-size:15px;line-height:1.55;";
+    var buttons=document.createElement("div");
+    buttons.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;";
+    var later=document.createElement("button");
+    later.type="button";
+    later.textContent="Later";
+    later.style.cssText="min-height:44px;padding:10px 18px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#14213d;font-weight:700;";
+    var update=document.createElement("button");
+    update.type="button";
+    update.textContent="Download update";
+    update.style.cssText="min-height:44px;padding:10px 18px;border:1px solid #0f6b63;border-radius:10px;background:#0f6b63;color:#fff;font-weight:700;";
+    later.addEventListener("click",function(){
+      try{localStorage.setItem("zion_apk_update_dismissed_"+version,String(Date.now()+24*60*60*1000));}catch(_){}
+      overlay.remove();
+    });
+    update.addEventListener("click",function(){window.location.href=downloadUrl;});
+    buttons.appendChild(later);
+    buttons.appendChild(update);
+    card.appendChild(title);
+    card.appendChild(detail);
+    card.appendChild(buttons);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+  }
+  function checkLegacyApkUpdate_(){
+    var marker="ZIONEXAMS-ANDROID/";
+    var userAgent=navigator.userAgent||"";
+    var markerIndex=userAgent.indexOf(marker);
+    if(markerIndex<0)return; // Normal browsers and installed PWAs are not APKs.
+    var installedVersion=userAgent.substring(markerIndex+marker.length).split(/[ ;)]/)[0];
+    if(!installedVersion||installedVersion.split(".").some(function(part){return part===""||isNaN(Number(part));}))return;
+    if(compareVersionStrings_(installedVersion,"1.0.2")>=0)return; // New APKs use native updater.
+    var examBar=document.getElementById("bar");
+    if(examBar&&!examBar.hidden){
+      if(!window.__zionLegacyUpdateObserver){
+        var observer=new MutationObserver(function(){
+          if(examBar.hidden){
+            observer.disconnect();
+            window.__zionLegacyUpdateObserver=null;
+            checkLegacyApkUpdate_();
+          }
+        });
+        observer.observe(examBar,{attributes:true,attributeFilter:["hidden"]});
+        window.__zionLegacyUpdateObserver=observer;
+      }
+      return; // Never interrupt an active examination.
+    }
+    var now=Date.now(),last=0;
+    try{last=parseInt(localStorage.getItem("zion_apk_update_last_check")||"0",10)||0;}catch(_){}
+    if(now-last<6*60*60*1000)return;
+    try{localStorage.setItem("zion_apk_update_last_check",String(now));}catch(_){}
+    fetch("https://api.github.com/repos/ziongospelministriesnyp/zion-exams/releases/latest",{
+      method:"GET",cache:"no-store",headers:{Accept:"application/vnd.github+json"}
+    }).then(function(response){
+      if(!response.ok)throw new Error("Release lookup unavailable");
+      return response.json();
+    }).then(function(release){
+      var latest=String(release.tag_name||"").replace(/^v/,"");
+      if(!latest||compareVersionStrings_(latest,installedVersion)<=0)return;
+      var download="";
+      var assets=Array.isArray(release.assets)?release.assets:[];
+      assets.forEach(function(asset){
+        var assetUrl=asset&&asset.browser_download_url||"";
+        if(asset&&asset.name==="ZION-EXAMS.apk"&&assetUrl.indexOf("https://github.com/")===0){
+          download=assetUrl;
+        }
+      });
+      var releaseUrl=release.html_url||"";
+      if(!download&&releaseUrl.indexOf("https://github.com/")===0)download=releaseUrl;
+      if(!download)return;
+      var dismissedUntil=0;
+      try{dismissedUntil=parseInt(localStorage.getItem("zion_apk_update_dismissed_"+latest)||"0",10)||0;}catch(_){}
+      if(Date.now()<dismissedUntil)return;
+      showLegacyApkUpdate_(latest,download);
+    }).catch(function(error){
+      console.warn("ZION APK update check failed:",error);
+    });
+  }
+  checkLegacyApkUpdate_();
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible")checkLegacyApkUpdate_();
+  });
 })();
 </script>
 
