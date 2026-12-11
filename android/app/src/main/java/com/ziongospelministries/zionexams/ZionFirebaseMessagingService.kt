@@ -24,13 +24,15 @@ class ZionFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+        val isAppUpdate = message.data["type"] == "app_update" ||
+            message.data["action"] == "app_update"
         val title = message.notification?.title
             ?: message.data["title"]
-            ?: "ZION EXAMS"
+            ?: if (isAppUpdate) "ZION EXAMS update available" else "ZION EXAMS"
         val body = message.notification?.body
             ?: message.data["body"]
             ?: message.data["message"]
-            ?: "You have a new announcement."
+            ?: if (isAppUpdate) "Tap to open ZION EXAMS and update the app." else "You have a new announcement."
 
         // When the app is visible, surface the message inside the app only.
         // When it is backgrounded or closed, post a normal Android notification.
@@ -40,6 +42,7 @@ class ZionFirebaseMessagingService : FirebaseMessagingService() {
                     .setPackage(packageName)
                     .putExtra("title", title)
                     .putExtra("body", body)
+                    .putExtra(MainActivity.EXTRA_OPEN_UPDATE, isAppUpdate)
             )
             return
         }
@@ -48,11 +51,13 @@ class ZionFirebaseMessagingService : FirebaseMessagingService() {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) return
 
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            if (isAppUpdate) putExtra(MainActivity.EXTRA_OPEN_UPDATE, true)
+        }
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
                 this,
-                0,
+                if (isAppUpdate) 7102 else 0,
                 it,
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
