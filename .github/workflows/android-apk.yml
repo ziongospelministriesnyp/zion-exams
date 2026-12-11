@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - zion-upgrade/phase-1-pwa-shell
+      - test/fcm-isolated-topic
     tags:
       - "v*"
   pull_request:
