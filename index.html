@@ -839,24 +839,7 @@ function homeAuthControls_() {
       : el("button", { class: "ghost", onclick: showStudentLogin }, "Student login"),
     AUTH_STUDENT ? el("button", { class: "ghost", onclick: logoutStudentClient_ }, "Logout") : null,
     el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"),
-    el("button", { class: "ghost", onclick: showProfile }, "My profile"),
-    // Android-only self-device diagnostics. The native bridge does not exist in browsers.
-    navigator.userAgent.includes("ZIONEXAMS-ANDROID/")
-      ? el("button", {
-          class: "ghost",
-          onclick: () => {
-            const bridge = window.ZionFirebaseDiagnostics;
-            if (bridge && typeof bridge.showDeviceIds === "function") {
-              bridge.showDeviceIds();
-            } else {
-              const notice = el("div", { class: "msg", role: "alert" },
-                "Firebase tools are not available in this app session. Close and reopen ZION EXAMS. If this continues, confirm app version 1.0.7.");
-              const host = app.querySelector(".home-actions");
-              if (host) host.after(notice);
-            }
-          }
-        }, "Firebase device IDs")
-      : null
+    el("button", { class: "ghost", onclick: showProfile }, "My profile")
   ].filter(Boolean);
 }
 function refreshHomeAuthControls_() {
