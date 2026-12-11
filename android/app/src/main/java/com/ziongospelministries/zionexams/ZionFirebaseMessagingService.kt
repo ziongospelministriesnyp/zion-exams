@@ -13,7 +13,6 @@ class ZionFirebaseMessagingService : FirebaseMessagingService() {
 
     companion object {
         const val CHANNEL_ID = "zion_exam_announcements"
-        private const val NOTIFICATION_ID = 7401
     }
 
     override fun onNewToken(token: String) {
@@ -32,6 +31,22 @@ class ZionFirebaseMessagingService : FirebaseMessagingService() {
             ?: message.data["body"]
             ?: message.data["message"]
             ?: "You have a new announcement."
+
+        // When the app is visible, surface the message inside the app only.
+        // When it is backgrounded or closed, post a normal Android notification.
+        if (MainActivity.isVisible) {
+            sendBroadcast(
+                Intent(MainActivity.ACTION_SHOW_IN_APP_NOTIFICATION)
+                    .setPackage(packageName)
+                    .putExtra("title", title)
+                    .putExtra("body", body)
+            )
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
 
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = launchIntent?.let {
