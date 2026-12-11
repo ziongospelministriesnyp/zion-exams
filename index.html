@@ -841,7 +841,7 @@ function homeAuthControls_() {
     el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"),
     el("button", { class: "ghost", onclick: showProfile }, "My profile"),
     // Android-only self-device diagnostics. The native bridge does not exist in browsers.
-    /ZIONEXAMS-ANDROID\\//.test(navigator.userAgent)
+    navigator.userAgent.includes("ZIONEXAMS-ANDROID/")
       ? el("button", {
           class: "ghost",
           onclick: () => {
