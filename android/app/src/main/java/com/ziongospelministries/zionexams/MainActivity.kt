@@ -43,16 +43,20 @@ import android.widget.Toast
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.installations.FirebaseInstallations
 
+/**
+ * Public JavaScript bridge for the trusted ZION EXAMS WebView.
+ * Only exposes the current installation's own Firebase test IDs on user request.
+ */
+class ZionFirebaseDiagnosticsBridge(private val activity: MainActivity) {
+    @JavascriptInterface
+    fun showDeviceIds() {
+        activity.showFirebaseDeviceIdsFromWeb()
+    }
+}
+
 class MainActivity : Activity() {
     private lateinit var webView: WebView
 
-    // Exposed only to the trusted first-party Admin page in this WebView.
-    private inner class FirebaseDiagnosticsBridge {
-        @JavascriptInterface
-        fun showDeviceIds() {
-            runOnUiThread { showFirebaseDeviceIds() }
-        }
-    }
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var backHandling = false
     private var lastHomeBackPressedAt = 0L
@@ -384,6 +388,10 @@ class MainActivity : Activity() {
     }
 
 
+    fun showFirebaseDeviceIdsFromWeb() {
+        runOnUiThread { showFirebaseDeviceIds() }
+    }
+
     private fun copyFirebaseIdentifier(label: String, value: String) {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
@@ -513,7 +521,7 @@ class MainActivity : Activity() {
             }
         }
 
-        webView.addJavascriptInterface(FirebaseDiagnosticsBridge(), "ZionFirebaseDiagnostics")
+        webView.addJavascriptInterface(ZionFirebaseDiagnosticsBridge(this), "ZionFirebaseDiagnostics")
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
         webView.webViewClient = object : WebViewClient() {
