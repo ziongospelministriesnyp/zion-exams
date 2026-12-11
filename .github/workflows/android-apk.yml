@@ -133,4 +133,11 @@ jobs:
       - name: Publish signed APK as GitHub release asset
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/ZION-EXAMS.apk" --generate-notes --verify-tag
+        run: |
+          # A release may already exist if its tag was created through GitHub's Releases UI.
+          # Upload into that release in that case; otherwise create the release and attach the APK.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/ZION-EXAMS.apk" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/ZION-EXAMS.apk" --generate-notes --verify-tag
+          fi
