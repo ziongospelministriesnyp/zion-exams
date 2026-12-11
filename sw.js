@@ -1,14 +1,15 @@
 "use strict";
 
-// Firebase Web Push runs in this same PWA service worker.
-importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
 importScripts("./firebase-config.js");
 
+// Do not make Firebase CDN access a prerequisite for the PWA shell/offline mode.
+// Firebase is loaded only after the Web app ID has been configured.
 if (self.ZION_FIREBASE_CONFIG &&
     self.ZION_FIREBASE_CONFIG.appId &&
     !String(self.ZION_FIREBASE_CONFIG.appId).includes("PASTE_")) {
   try {
+    importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
+    importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
     firebase.initializeApp(self.ZION_FIREBASE_CONFIG);
     const messaging = firebase.messaging();
     messaging.onBackgroundMessage(payload => {
@@ -28,6 +29,7 @@ if (self.ZION_FIREBASE_CONFIG &&
     console.warn("ZION Web Push could not initialize:", error);
   }
 }
+
 const CACHE_PREFIX = "zion-exams-";
 const SHELL_CACHE = CACHE_PREFIX + "shell-v15";
 const SCOPE_URL = self.registration.scope;
