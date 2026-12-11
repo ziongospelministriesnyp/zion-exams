@@ -545,8 +545,21 @@ async function retryStudentSessionRestore_() {
   return restored;
 }
 async function logoutStudentClient_() {
-  try { if (studentSessionToken_()) await api({ action: "logout" }); } catch (e) {}
-  clearStudentSession_(); showList();
+  const token = studentSessionToken_();
+  if (token) {
+    try {
+      const result = await api({ action: "logout" });
+      if (!result || result.ok !== true || result.signed_out !== true || result.revoked !== true) {
+        throw new Error((result && result.error) || "The server did not confirm session revocation.");
+      }
+    } catch (e) {
+      const detail = e && e.message ? e.message : "Unknown network or server error.";
+      alert("Server-side sign-out could not be confirmed. Your saved sign-in was kept on this device, so you remain signed in. Check your connection and try again.\n\n" + detail);
+      return;
+    }
+  }
+  clearStudentSession_();
+  showList();
 }
 // Do not persist names, email addresses, phone numbers or student IDs in localStorage.
 // These details are entered when needed and remain only in the active page session.
