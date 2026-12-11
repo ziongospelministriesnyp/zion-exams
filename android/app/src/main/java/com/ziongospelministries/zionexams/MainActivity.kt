@@ -250,21 +250,41 @@ class MainActivity : Activity() {
         }
         Toast.makeText(this, "Downloading update…", Toast.LENGTH_LONG).show()
         Thread {
-            var apk: File? = null
+            val target = File(cacheDir, UPDATE_APK_FILE)
             try {
                 val parsed = Uri.parse(downloadUrl)
                 val host = parsed.host ?: ""
-                require(parsed.scheme == "https" && (host.endsWith("github.com") || host.endsWith("githubusercontent.com") || host.endsWith("githubassets.com")))
-                val connection = URL(downloadUrl).openConnection() as HttpURLConnection
-                connection.connectTimeout = 15000
-                connection.readTimeout = 30000
-                val target = File(cacheDir, UPDATE_APK_FILE)
+                require(parsed.scheme == "https" && (host == "github.com" || host.endsWith(".github.com") || host.endsWith(".githubusercontent.com") || host.endsWith(".githubassets.com")))
                 if (target.exists()) target.delete()
-                connection.inputStream.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
-                connection.disconnect()
+                val connection = (URL(downloadUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    instanceFollowRedirects = true
+                }
+                try {
+                    require(connection.responseCode == HttpURLConnection.HTTP_OK)
+                    val finalHost = connection.url.host ?: ""
+                    require(finalHost == "github.com" || finalHost.endsWith(".github.com") || finalHost.endsWith(".githubusercontent.com") || finalHost.endsWith(".githubassets.com"))
+                    val maxApkBytes = 100L * 1024L * 1024L
+                    require(connection.contentLengthLong <= 0L || connection.contentLengthLong <= maxApkBytes)
+                    connection.inputStream.use { input ->
+                        target.outputStream().use { output ->
+                            val buffer = ByteArray(8192)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= maxApkBytes)
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
                 require(target.length() > 1024L)
                 target.inputStream().use { input -> require(input.read() == 0x50 && input.read() == 0x4b) }
-                apk = target
                 runOnUiThread {
                     try {
                         val uri = FileProvider.getUriForFile(this, packageName + ".fileprovider", target)
@@ -279,7 +299,7 @@ class MainActivity : Activity() {
                     }
                 }
             } catch (_: Exception) {
-                apk?.delete()
+                target.delete()
                 runOnUiThread {
                     Toast.makeText(this, "Update download failed. Opening release page.", Toast.LENGTH_LONG).show()
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(releasePageUrl)))
