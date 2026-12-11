@@ -796,6 +796,26 @@ async function enableZionWebPush_() {
   refreshHomeAuthControls_();
 }
 
+
+function bindZionWebPushForeground_() {
+  let token = "";
+  try { token = localStorage.getItem(WEB_PUSH_TOKEN_KEY_) || ""; } catch (_) {}
+  const cfg = window.ZION_FIREBASE_CONFIG || {};
+  if (!token || !cfg.appId || String(cfg.appId).includes("PASTE_") || !window.firebase) return;
+  try {
+    Promise.resolve(firebase.messaging.isSupported()).then(supported => {
+      if (!supported || window.__zionWebPushOnMessageBound) return;
+      const appInstance = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+      const messaging = firebase.messaging(appInstance);
+      messaging.onMessage(payload => {
+        const data = payload && payload.data ? payload.data : {};
+        showZionWebPushToast_(data.title || "ZION EXAMS", data.body || "You have a new announcement.");
+      });
+      window.__zionWebPushOnMessageBound = true;
+    }).catch(() => {});
+  } catch (_) {}
+}
+
 function webPushControl_() {
   if (!AUTH_STUDENT || isZionAndroidApp_()) return null;
   let token = "";
@@ -2182,6 +2202,7 @@ function adminEditor(key, cfg, slots) {
 function route() { if (location.hash === "#admin") showAdmin(); else showList(); }
 window.addEventListener("hashchange", route);
 route();
+bindZionWebPushForeground_();
 retryStudentSessionRestore_();
 // If the app was opened without internet, keep the saved token and silently
 // verify it as soon as the device comes back online.
