@@ -2245,7 +2245,39 @@ window.addEventListener("online", () => {
           if(examBar.hidden){
             observer.disconnect();
             window.__zionLegacyUpdateObserver=null;
-            checkLegacyApkUpdate_();
+            // Temporary one-time in-app notification test. No Android APK changes required.
+  (function showOneTimeTestNotice_(){
+    var key="zion_test_notice_seen_v1";
+    try{if(localStorage.getItem(key)==="1")return;}catch(_){}
+    var examBar=document.getElementById("bar");
+    if(examBar&&!examBar.hidden)return; // Never interrupt an active exam.
+    var toast=document.createElement("div");
+    toast.id="zion-test-notification";
+    toast.setAttribute("role","status");
+    toast.setAttribute("aria-live","polite");
+    toast.style.cssText="position:fixed;left:14px;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:12000;max-width:460px;margin:0 auto;padding:14px 16px;border-radius:14px;background:#14213d;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.28);font:600 14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;align-items:flex-start;gap:11px;";
+    var mark=document.createElement("span");
+    mark.textContent="✓";
+    mark.style.cssText="display:grid;place-items:center;flex:0 0 27px;height:27px;border-radius:50%;background:#d1fae5;color:#065f46;font-weight:900;";
+    var copy=document.createElement("div");
+    var heading=document.createElement("div");
+    heading.textContent="ZION EXAMS — Test notification";
+    heading.style.cssText="font-weight:800;margin-bottom:2px;";
+    var detail=document.createElement("div");
+    detail.textContent="This is a test notification. Website updates do not require a new APK.";
+    detail.style.cssText="font-weight:500;opacity:.92;";
+    copy.appendChild(heading);copy.appendChild(detail);
+    var dismiss=document.createElement("button");
+    dismiss.type="button";dismiss.textContent="×";dismiss.setAttribute("aria-label","Dismiss notification");
+    dismiss.style.cssText="margin-left:auto;min-height:30px;min-width:30px;padding:0;border:0;background:transparent;color:#fff;font-size:22px;line-height:1;";
+    function closeNotice(){if(toast.parentNode)toast.parentNode.removeChild(toast);}
+    dismiss.addEventListener("click",closeNotice);
+    toast.appendChild(mark);toast.appendChild(copy);toast.appendChild(dismiss);
+    document.body.appendChild(toast);
+    try{localStorage.setItem(key,"1");}catch(_){}
+    window.setTimeout(closeNotice,8000);
+  })();
+  checkLegacyApkUpdate_();
           }
         });
         observer.observe(examBar,{attributes:true,attributeFilter:["hidden"]});
