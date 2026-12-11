@@ -1,12 +1,17 @@
 package com.ziongospelministries.zionexams
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import java.net.URL
 import java.net.HttpURLConnection
 import org.json.JSONObject
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -29,6 +34,7 @@ import android.net.http.SslError
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -39,9 +45,19 @@ class MainActivity : Activity() {
     private var updateCheckInProgress = false
     private var lastUpdateCheckElapsed = -1L
     private var promptedUpdateVersion: String? = null
+    private var notificationReceiverRegistered = false
+    private val notificationReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val title = intent?.getStringExtra("title") ?: "ZION EXAMS"
+            val body = intent?.getStringExtra("body") ?: "You have a new announcement."
+            Toast.makeText(this@MainActivity, "$title: $body", Toast.LENGTH_LONG).show()
+        }
+    }
 
 
     companion object {
+        @Volatile var isVisible = false
+        const val ACTION_SHOW_IN_APP_NOTIFICATION = "com.ziongospelministries.zionexams.SHOW_IN_APP_NOTIFICATION"
         private const val APP_URL = "https://ziongospelministriesnyp.github.io/zion-exams/"
         private const val APP_HOST = "ziongospelministriesnyp.github.io"
         private const val FILE_CHOOSER_REQUEST = 4107
@@ -250,6 +266,28 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(ACTION_SHOW_IN_APP_NOTIFICATION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(notificationReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(notificationReceiver, filter)
+        }
+        notificationReceiverRegistered = true
+        isVisible = true
+    }
+
+    override fun onStop() {
+        isVisible = false
+        if (notificationReceiverRegistered) {
+            try { unregisterReceiver(notificationReceiver) } catch (_: Exception) {}
+            notificationReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         // Re-assert the secure flag whenever the app returns to the foreground.
@@ -257,10 +295,38 @@ class MainActivity : Activity() {
         checkForAppUpdate()
     }
 
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                ZionFirebaseMessagingService.CHANNEL_ID,
+                "ZION EXAMS announcements",
+                android.app.NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Exam updates and announcements from ZION EXAMS"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 500, 250, 500)
+            }
+            getSystemService(android.app.NotificationManager::class.java)
+                .createNotificationChannel(channel)
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        createNotificationChannel()
+        requestNotificationPermissionIfNeeded()
+        FirebaseMessaging.getInstance().subscribeToTopic("zion-exams-test")
         enforceScreenCaptureProtection()
         window.statusBarColor = Color.rgb(15, 107, 99)
         window.navigationBarColor = Color.rgb(20, 33, 61)
