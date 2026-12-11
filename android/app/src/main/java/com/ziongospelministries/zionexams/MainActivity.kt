@@ -7,6 +7,9 @@ import java.net.URL
 import java.net.HttpURLConnection
 import org.json.JSONObject
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -42,9 +45,19 @@ class MainActivity : Activity() {
     private var updateCheckInProgress = false
     private var lastUpdateCheckElapsed = -1L
     private var promptedUpdateVersion: String? = null
+    private var notificationReceiverRegistered = false
+    private val notificationReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val title = intent?.getStringExtra("title") ?: "ZION EXAMS"
+            val body = intent?.getStringExtra("body") ?: "You have a new announcement."
+            Toast.makeText(this@MainActivity, "$title: $body", Toast.LENGTH_LONG).show()
+        }
+    }
 
 
     companion object {
+        @Volatile var isVisible = false
+        const val ACTION_SHOW_IN_APP_NOTIFICATION = "com.ziongospelministries.zionexams.SHOW_IN_APP_NOTIFICATION"
         private const val APP_URL = "https://ziongospelministriesnyp.github.io/zion-exams/"
         private const val APP_HOST = "ziongospelministriesnyp.github.io"
         private const val FILE_CHOOSER_REQUEST = 4107
@@ -251,6 +264,28 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(false)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(ACTION_SHOW_IN_APP_NOTIFICATION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(notificationReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(notificationReceiver, filter)
+        }
+        notificationReceiverRegistered = true
+        isVisible = true
+    }
+
+    override fun onStop() {
+        isVisible = false
+        if (notificationReceiverRegistered) {
+            try { unregisterReceiver(notificationReceiver) } catch (_: Exception) {}
+            notificationReceiverRegistered = false
+        }
+        super.onStop()
     }
 
     override fun onResume() {
