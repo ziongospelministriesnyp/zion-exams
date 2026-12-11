@@ -265,6 +265,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(15, 107, 99)
         window.navigationBarColor = Color.rgb(20, 33, 61)
 
+        val appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
         WebView.setWebContentsDebuggingEnabled(false)
         webView = WebView(this).apply {
             setBackgroundColor(Color.rgb(242, 245, 250))
@@ -288,7 +289,7 @@ class MainActivity : Activity() {
                 displayZoomControls = false
                 cacheMode = WebSettings.LOAD_DEFAULT
                 // Informational only. The server must never treat this as authentication.
-                userAgentString = "$userAgentString ZIONEXAMS-ANDROID/1.0"
+                userAgentString = "$userAgentString ZIONEXAMS-ANDROID/$appVersion"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     safeBrowsingEnabled = true
                 }
