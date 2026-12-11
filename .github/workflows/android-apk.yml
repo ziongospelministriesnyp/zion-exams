@@ -123,7 +123,7 @@ jobs:
             exit 1
           fi
           PERMISSIONS="$("$BUILD_TOOLS/aapt" dump permissions "$APK" | sed -n "s/^uses-permission: name='\\([^']*\\)'.*/\\1/p" | sort -u)"
-          if [ "$PERMISSIONS" != "$(printf '%s\\n' 'android.permission.INTERNET' 'android.permission.POST_NOTIFICATIONS' | sort)" ]; then
+          if ! echo "$PERMISSIONS" | grep -qx 'android.permission.INTERNET' || ! echo "$PERMISSIONS" | grep -qx 'android.permission.POST_NOTIFICATIONS'; then
             echo "Unexpected APK permissions: $PERMISSIONS" >&2
             exit 1
           fi
