@@ -8,6 +8,8 @@ import java.net.HttpURLConnection
 import org.json.JSONObject
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.IntentFilter
 import android.content.Intent
@@ -33,14 +35,24 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
 import android.net.http.SslError
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.installations.FirebaseInstallations
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+
+    // Exposed only to the trusted first-party Admin page in this WebView.
+    private inner class FirebaseDiagnosticsBridge {
+        @JavascriptInterface
+        fun showDeviceIds() {
+            runOnUiThread { showFirebaseDeviceIds() }
+        }
+    }
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var backHandling = false
     private var lastHomeBackPressedAt = 0L
@@ -372,6 +384,68 @@ class MainActivity : Activity() {
     }
 
 
+    private fun copyFirebaseIdentifier(label: String, value: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+        Toast.makeText(this, "$label copied.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showFirebaseDeviceIds() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Firebase test device IDs")
+            .setMessage("Fetching this app installation's Firebase identifiers…")
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Copy Firebase ID", null)
+            .setPositiveButton("Copy FCM token", null)
+            .create()
+
+        dialog.show()
+        val copyFidButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+        val copyTokenButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        copyFidButton.isEnabled = false
+        copyTokenButton.isEnabled = false
+
+        var installationId: String? = null
+        var fcmToken: String? = null
+        var installationFinished = false
+        var tokenFinished = false
+
+        fun updateIdentifiers() {
+            if (!installationFinished || !tokenFinished || !dialog.isShowing) return
+
+            val fid = installationId
+            val token = fcmToken
+            dialog.setMessage(
+                "Firebase Installation ID (In-App Messaging test):\n" +
+                    (fid ?: "Unavailable") +
+                    "\n\nFCM registration token (push notification test):\n" +
+                    (token ?: "Unavailable") +
+                    "\n\nUse the matching identifier in Firebase Console's Test on device panel."
+            )
+
+            copyFidButton.isEnabled = !fid.isNullOrBlank()
+            copyTokenButton.isEnabled = !token.isNullOrBlank()
+            copyFidButton.setOnClickListener {
+                fid?.let { copyFirebaseIdentifier("Firebase Installation ID", it) }
+            }
+            copyTokenButton.setOnClickListener {
+                token?.let { copyFirebaseIdentifier("FCM registration token", it) }
+            }
+        }
+
+        FirebaseInstallations.getInstance().id.addOnCompleteListener { task ->
+            installationId = if (task.isSuccessful) task.result else null
+            installationFinished = true
+            updateIdentifiers()
+        }
+
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+            fcmToken = if (task.isSuccessful) task.result else null
+            tokenFinished = true
+            updateIdentifiers()
+        }
+    }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = android.app.NotificationChannel(
@@ -439,6 +513,7 @@ class MainActivity : Activity() {
             }
         }
 
+        webView.addJavascriptInterface(FirebaseDiagnosticsBridge(), "ZionFirebaseDiagnostics")
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
         webView.webViewClient = object : WebViewClient() {

@@ -2082,6 +2082,12 @@ function adminEditor(key, cfg, slots) {
     } catch (e) { msg.textContent = e.message || "Could not save"; }
     finally { save.disabled = false; }
   });
+  const firebaseDiagnostics = window.ZionFirebaseDiagnostics
+    ? [el("section", { class: "card" },
+        el("h2", {}, "Firebase test device"),
+        el("p", { class: "muted" }, "Use these identifiers to test Firebase push notifications and In-App Messaging on this Android phone."),
+        el("button", { class: "ghost", onclick: () => window.ZionFirebaseDiagnostics.showDeviceIds() }, "Show Firebase device IDs"))]
+    : [];
   render(el("p", {}, el("button", { class: "ghost", onclick: () => { location.hash = ""; } }, "Back to exams")), el("h1", {}, "Admin settings"),
     el("section", { class: "card" }, el("h2", {}, "Student ID prefix"), el("p", { class: "muted" }, "Set the prefix used for new one-time student IDs. Existing IDs will not be renamed."), el("label", { class: "f", for: "studentprefix" }, "Prefix (1–10 letters, numbers or hyphens)"), studentPrefix),
     el("p", {}, "Upload two pictures from your computer. Zoom and drag each one to choose what shows. They appear beside the site title."),
@@ -2093,7 +2099,7 @@ function adminEditor(key, cfg, slots) {
       ...sel("Position", "position", [["after_title", "After the title"], ["before_title", "Before the title"], ["right_corner", "Top right corner"]]),
       el("label", { class: "opt" }, shadow, el("span", {}, "Soft shadow")),
       el("h2", { style: "margin-top:16px" }, "Preview"), prev),
-    msg, done, el("p", {}, save));
+    msg, done, ...firebaseDiagnostics, el("p", {}, save));
   refresh();
 }
 
