@@ -17,6 +17,7 @@ Do not change the application ID after the first public release. Android treats 
 
 - `FLAG_SECURE` is applied to the single native Activity and re-applied whenever it resumes, covering every WebView screen in the APK. This blocks ordinary Android screenshots and screen recording; it is not a guarantee against rooted/compromised devices or external cameras.
 - On Android 13 (API 33) and newer, the Activity preview is also disabled in the Recents screen.
+- The native APK checks GitHub Releases when opened and shows an in-app update prompt when a newer published APK version is available. Users must download and approve Android's installer; updates are not silently installed.
 - These native protections do not apply when the same website is opened in Chrome or installed as a browser-based PWA. Screenshot blocking requires the native Android APK.
 - Only the GitHub Pages app host is allowed for top-level navigation inside the WebView. External HTTPS, `mailto:` and `tel:` links open outside the app.
 - JavaScript and DOM storage are enabled because the website requires them.
