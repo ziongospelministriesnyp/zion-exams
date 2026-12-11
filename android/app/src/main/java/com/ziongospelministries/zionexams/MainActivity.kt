@@ -304,6 +304,8 @@ class MainActivity : Activity() {
                 android.app.NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Exam updates and announcements from ZION EXAMS"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 500, 250, 500)
             }
             getSystemService(android.app.NotificationManager::class.java)
                 .createNotificationChannel(channel)
