@@ -7,7 +7,7 @@ This is the native Android WebView shell for the ZION EXAMS website.
 - App label: `ZION EXAMS`
 - Permanent application ID: `com.ziongospelministries.zionexams` (confirmed by the owner on 10 December 2026)
 - Start URL: `https://ziongospelministriesnyp.github.io/zion-exams/`
-- Version baseline: `1.0.0` / versionCode `1`
+- Current Android update: `1.0.2` / versionCode `3`
 - Minimum Android: API 23
 - Compile / target SDK: API 35
 
@@ -15,7 +15,9 @@ Do not change the application ID after the first public release. Android treats 
 
 ## Included safeguards
 
-- `FLAG_SECURE` deters ordinary screenshots and screen recording; it is not a guarantee against every capture path.
+- `FLAG_SECURE` is applied to the single native Activity and re-applied whenever it resumes, covering every WebView screen in the APK. This blocks ordinary Android screenshots and screen recording; it is not a guarantee against rooted/compromised devices or external cameras.
+- On Android 13 (API 33) and newer, the Activity preview is also disabled in the Recents screen.
+- These native protections do not apply when the same website is opened in Chrome or installed as a browser-based PWA. Screenshot blocking requires the native Android APK.
 - Only the GitHub Pages app host is allowed for top-level navigation inside the WebView. External HTTPS, `mailto:` and `tel:` links open outside the app.
 - JavaScript and DOM storage are enabled because the website requires them.
 - File/content URL access, mixed content, pop-up windows and WebView debugging are disabled.
@@ -28,7 +30,7 @@ The Google Apps Script API is called by the page's fetch requests; those API req
 
 ## Debug APK versus release APK
 
-The GitHub Actions `zion-exams-debug-apk` artifact is for development testing only. It is debug-signed and must not be shared as the public app.
+The GitHub Actions `zion-exams-debug-apk` artifact is for development testing only. It is debug-signed and must not be shared as the public app. To test screenshot protection, install the signed `ZION-EXAMS.apk` from a GitHub Release, not the website's browser-installed PWA.
 
 A signed release APK is built only from a version tag (for example `v1.0.0`) after all four repository Actions secrets have been configured. The release workflow aligns and signs the APK, then checks:
 
