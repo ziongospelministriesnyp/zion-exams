@@ -35,3 +35,10 @@
 ## Production protection
 
 The pull request is intentionally still Draft and is not merged. This branch update does not deploy GitHub Pages or Apps Script. The live Google Sheet was inspected read-only; no records were edited or deleted. Keep Play Protect enabled and do not install a build that Play Protect blocks.
+
+## Play Protect remediation change (proposed)
+
+- Removed the APK self-installer flow and `REQUEST_INSTALL_PACKAGES` permission from the Android app. App updates must now be installed manually from the official release page.
+- Removed the FileProvider used only for handing downloaded APKs to Android's package installer.
+- Firebase push notifications and topic subscription remain in place; app-update-specific notification behavior was removed.
+- This change does not establish the cause of the Play Protect detection and is not a guarantee the warning will clear. The exact release APK still requires independent scanning, signature verification and, if flagged, Google review/appeal before distribution.
