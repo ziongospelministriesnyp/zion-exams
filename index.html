@@ -840,7 +840,6 @@ function homeAuthControls_() {
     AUTH_STUDENT ? el("button", { class: "ghost", onclick: logoutStudentClient_ }, "Logout") : null,
     el("button", { class: "ghost", onclick: showStudentRegistration }, "Register once"),
     el("button", { class: "ghost", onclick: showProfile }, "My profile"),
-    el("button", { class: "ghost", onclick: () => { location.hash = "#admin"; } }, "Admin login")
   ].filter(Boolean);
 }
 function refreshHomeAuthControls_() {
