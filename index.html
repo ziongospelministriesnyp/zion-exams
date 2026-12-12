@@ -1015,7 +1015,10 @@ function scheduleHomeCompletedExams_(exams) {
       el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams")),
       el("p", { class: "muted" }, "Your completed exams could not be checked. Open My Profile to retry.")
     );
-  }).finally(() => { HOME_SUMMARY_BUSY = false; });
+  }).finally(() => {
+    HOME_SUMMARY_BUSY = false;
+    if (AUTH_STUDENT && String(AUTH_STUDENT.student_id || "") !== sid) scheduleHomeCompletedExams_(HOME_EXAMS);
+  });
 }
 function draw(exams, head) {
   exams = (exams || []).slice().sort((a,b) => (Number(a.display_order) || 999999) - (Number(b.display_order) || 999999));
@@ -1042,8 +1045,8 @@ function draw(exams, head) {
     el("section", { id: "selected-home-leaderboards" },
       el("div", { class: "section-heading" }, el("h2", {}, "Selected leaderboards")),
       el("p", { class: "muted" }, "Leaderboards load when you reach this section.")));
-  // Heavy student history and leaderboard requests are deferred until their
-  // sections approach the viewport. The exam list stays immediately usable.
+  // Student attempt counts refresh immediately; only leaderboard panels are
+  // deferred until their section approaches the viewport.
   if (AUTH_STUDENT) scheduleHomeCompletedExams_(shown);
   const leaderboardHost = document.getElementById("selected-home-leaderboards");
   deferHomeSection_(leaderboardHost, () => loadSelectedHomeLeaderboards(exams));
