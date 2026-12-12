@@ -486,6 +486,7 @@ const bar = document.getElementById("bar");
 let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, progressSaveRetryMs = 2000, submitting = false, cat = "All";
 let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, avatars: [] };
 let HOME_EXAMS = [];
+let homeLeaderboardsPromise_ = null, homeAttemptCountsPromise_ = null;
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
 let AUTH_STUDENT = null;
 let AUTH_OFFLINE_SESSION = false;
@@ -700,13 +701,13 @@ function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); windo
 // Keep small, read-only requests on GET. Mutating and identity-sensitive actions use POST.
 async function api(body) {
   if (API_URL.indexOf("PASTE_") === 0) throw new Error("Add your Apps Script Web App URL in index.html (API_URL), ending in /exec.");
-  const sessionActions = ["start", "switch_language", "save_progress", "submit", "verify_cert", "result", "profile", "session_me", "logout"];
+  const sessionActions = ["start", "switch_language", "save_progress", "submit", "verify_cert", "result", "profile", "attempt_counts", "session_me", "logout"];
   const token = sessionActions.includes(body.action) ? studentSessionToken_() : "";
   const requestBody = token ? Object.assign({}, body, { session_token: token }) : body;
   const q = encodeURIComponent(JSON.stringify(requestBody));
   // Only public, read-only requests may use GET. Keep student identity, answers,
   // OTPs, certificates and admin passcodes out of query strings and URL logs.
-  const publicRead = ["exams", "leaderboard"].includes(requestBody.action || "exams");
+  const publicRead = ["exams", "leaderboard", "home_leaderboards"].includes(requestBody.action || "exams");
   const useGet = publicRead && q.length < 3500;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
@@ -973,17 +974,14 @@ async function loadHomeCompletedExams(exams) {
   const sourceIds = (exams || []).map(x => String(x.exam_id)).sort().join("|");
   const heading = el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams"));
   try {
-    const d = await api({ action: "profile" });
+    const request = homeAttemptCountsPromise_ || (homeAttemptCountsPromise_ = api({ action: "attempt_counts" }).finally(() => { homeAttemptCountsPromise_ = null; }));
+    const d = await request;
     if (!allHost.isConnected || !closedHost.isConnected || !completedHost.isConnected || !AUTH_STUDENT) return;
     if (!d.ok) throw new Error(d.error || "Could not load your exam history.");
 
     // The profile API returns one record for each submitted attempt. Count those
     // records per exam so the homepage respects each exam's configured limit.
-    const counts = {};
-    (d.attempts || []).forEach(a => {
-      const id = String(a.exam_id || "");
-      if (id) counts[id] = (counts[id] || 0) + 1;
-    });
+    const counts = d.counts || {};
     // Ignore a response if the user changed category while the request was running.
     if (sourceIds !== (HOME_EXAMS || []).map(x => String(x.exam_id)).sort().join("|")) return;
 
@@ -1030,16 +1028,12 @@ async function loadSelectedHomeLeaderboards(exams) {
       el("p", { class: "muted" }, "No exams selected yet. In the Exams sheet, set column AF (show_leaderboard) to yes for each exam you want displayed here."));
     return;
   }
+
   host.replaceChildren(el("div", { class: "section-heading" }, el("h2", {}, "Selected leaderboards")));
-
-  // Create every panel first, then request all leaderboards concurrently.
   const panels = selected.map(exam => {
-    const panel = el("section", { class: "card leaderboard-card" }, el("h2", {}, exam.title), el("p", { class: "muted" }, "Loading leaderboard…"));
+    const panel = el("section", { class: "card leaderboard-card" },
+      el("h2", {}, exam.title), el("p", { class: "muted" }, "Loading leaderboard…"));
     host.append(panel);
-    return { exam, panel };
-  });
-
-  await Promise.all(panels.map(async ({ exam, panel }) => {
     const cacheKey = "zion_home_leaderboard_v2_" + exam.exam_id;
     let cached = null;
     try {
@@ -1050,23 +1044,39 @@ async function loadSelectedHomeLeaderboards(exams) {
       }
     } catch (e) {}
     if (cached) panel.replaceWith(leaderboardCard(cached.leaderboard, exam.title));
-    try {
-      const d = await api({ action: "leaderboard", exam_id: exam.exam_id });
-      if (!d.ok) throw new Error(d.error || "Could not load leaderboard");
-      try { localStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data: d })); } catch (e) {}
-      if (panel.isConnected) panel.replaceWith(leaderboardCard(d.leaderboard, exam.title));
-      else {
-        // Cached content was already shown; replace that panel only if it still belongs to this exam.
-        const cards = Array.from(host.querySelectorAll(".leaderboard-card"));
-        const old = cards.find(node => node.querySelector("h2")?.textContent === exam.title);
-        if (old) old.replaceWith(leaderboardCard(d.leaderboard, exam.title));
-      }
-    } catch (e) {
-      if (!cached && panel.isConnected) panel.replaceChildren(el("h2", {}, exam.title), el("p", { class: "muted" }, "Leaderboard could not be loaded. Try refreshing the page."));
-    }
-  }));
-}
+    return { exam, panel, cached };
+  });
 
+  try {
+    // One batched request replaces one request per selected exam.
+    const request = homeLeaderboardsPromise_ || (homeLeaderboardsPromise_ = api({ action: "home_leaderboards" }).finally(() => { homeLeaderboardsPromise_ = null; }));
+    const d = await request;
+    if (!d.ok) throw new Error(d.error || "Could not load selected leaderboards.");
+    const byId = new Map((d.items || []).map(item => [String(item.exam_id), item.leaderboard]));
+    panels.forEach(({ exam, panel, cached }) => {
+      const leaderboard = byId.get(String(exam.exam_id));
+      if (!leaderboard) return;
+      const data = { ok: true, leaderboard };
+      try {
+        localStorage.setItem("zion_home_leaderboard_v2_" + exam.exam_id,
+          JSON.stringify({ savedAt: Date.now(), data }));
+      } catch (e) {}
+      let target = panel;
+      if (!target.isConnected) {
+        target = Array.from(host.querySelectorAll(".leaderboard-card"))
+          .find(node => node.querySelector("h2")?.textContent === exam.title) || null;
+      }
+      if (target && host.isConnected) target.replaceWith(leaderboardCard(leaderboard, exam.title));
+    });
+  } catch (e) {
+    panels.forEach(({ exam, panel, cached }) => {
+      if (!cached && panel.isConnected) {
+        panel.replaceChildren(el("h2", {}, exam.title),
+          el("p", { class: "muted" }, "Leaderboard could not be loaded. Try refreshing the page."));
+      }
+    });
+  }
+}
 async function viewExamResult_(x) {
   zionEnterView("result-loading:" + (x && x.exam_id || "unknown"));
   applyTheme(themeOf(x));
