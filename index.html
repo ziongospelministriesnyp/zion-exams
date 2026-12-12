@@ -536,7 +536,7 @@ async function retryStudentSessionRestore_() {
     AUTH_RESTORE_BUSY = false;
     AUTH_RESTORING = false;
     refreshHomeAuthControls_();
-    if (restored) loadHomeCompletedExams(HOME_EXAMS);
+    if (restored) scheduleHomeCompletedExams_(HOME_EXAMS);
     else {
       const personalHistory = document.getElementById("home-completed-exams");
       if (personalHistory) personalHistory.remove();
@@ -935,6 +935,31 @@ function examWindowClosed_(exam) {
   // state value captured when the exam list was last fetched.
   return (Number.isFinite(end) && end > 0 && end <= Date.now()) || w.state === "closed";
 }
+function deferHomeSection_(host, task) {
+  if (!host || host.dataset.lazyLoadScheduled === "1") return;
+  host.dataset.lazyLoadScheduled = "1";
+  let started = false, observer = null;
+  const run = () => {
+    if (started || !host.isConnected) return;
+    started = true;
+    if (observer) observer.disconnect();
+    task();
+  };
+  if ("IntersectionObserver" in window) {
+    observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) run();
+    }, { rootMargin: "280px 0px" });
+    observer.observe(host);
+  } else {
+    // Older browser fallback: preserve the initial render, then load once.
+    window.setTimeout(run, 2500);
+  }
+}
+function scheduleHomeCompletedExams_(exams) {
+  if (!AUTH_STUDENT) return;
+  const host = document.getElementById("home-completed-exams");
+  deferHomeSection_(host, () => loadHomeCompletedExams(exams || HOME_EXAMS));
+}
 function draw(exams, head) {
   exams = (exams || []).slice().sort((a,b) => (Number(a.display_order) || 999999) - (Number(b.display_order) || 999999));
   const cats = ["All", ...new Set(exams.flatMap(x => x.categories || []))];
@@ -953,15 +978,18 @@ function draw(exams, head) {
   const personalCompletedBlock = (AUTH_STUDENT || AUTH_RESTORING)
     ? el("section", { id: "home-completed-exams", class: "completed-wrap" },
         el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams")),
-        el("p", { class: "muted" }, "Loading your exam attempts…"))
+        el("p", { class: "muted" }, "Your exam history loads when you reach this section."))
     : null;
   render(...head(), topRankerPanel(exams), chips,
     allBlock, closedBlock, personalCompletedBlock,
     el("section", { id: "selected-home-leaderboards" },
       el("div", { class: "section-heading" }, el("h2", {}, "Selected leaderboards")),
-      el("p", { class: "muted" }, "Loading selected leaderboards…")));
-  if (AUTH_STUDENT) loadHomeCompletedExams(shown);
-  loadSelectedHomeLeaderboards(exams);
+      el("p", { class: "muted" }, "Leaderboards load when you reach this section.")));
+  // Heavy student history and leaderboard requests are deferred until their
+  // sections approach the viewport. The exam list stays immediately usable.
+  if (AUTH_STUDENT) scheduleHomeCompletedExams_(shown);
+  const leaderboardHost = document.getElementById("selected-home-leaderboards");
+  deferHomeSection_(leaderboardHost, () => loadSelectedHomeLeaderboards(exams));
 }
 
 async function loadHomeCompletedExams(exams) {
