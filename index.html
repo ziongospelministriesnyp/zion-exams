@@ -486,10 +486,6 @@ const bar = document.getElementById("bar");
 let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, progressSaveRetryMs = 2000, submitting = false, cat = "All";
 let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, avatars: [] };
 let HOME_EXAMS = [];
-let HOME_ATTEMPT_COUNTS = {};
-let HOME_SUMMARY_STUDENT_ID = "";
-let HOME_SUMMARY_LOADED_AT = 0;
-let HOME_SUMMARY_BUSY = false;
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
 let AUTH_STUDENT = null;
 let AUTH_OFFLINE_SESSION = false;
@@ -502,9 +498,6 @@ function saveStudentSession_(response) {
   catch (e) { throw new Error("This browser could not save your sign-in. Enable site storage or use another browser."); }
   AUTH_STUDENT = response.student;
   AUTH_OFFLINE_SESSION = false;
-  HOME_ATTEMPT_COUNTS = {};
-  HOME_SUMMARY_STUDENT_ID = "";
-  HOME_SUMMARY_LOADED_AT = 0;
 }
 function clearStudentSession_() {
   try { localStorage.removeItem(STUDENT_SESSION_KEY_); } catch (e) {}
@@ -512,21 +505,17 @@ function clearStudentSession_() {
   AUTH_OFFLINE_SESSION = false;
   HOME_ATTEMPT_COUNTS = {};
   HOME_SUMMARY_STUDENT_ID = "";
-  HOME_SUMMARY_LOADED_AT = 0;
 }
 async function restoreStudentSession_() {
   if (!studentSessionToken_()) { AUTH_STUDENT = null; AUTH_OFFLINE_SESSION = false; return false; }
   try {
-    const d = await api({ action: "home_summary" });
+    const d = await api({ action: "session_me" });
     // A server rejection means the saved token is genuinely invalid or revoked.
     if (!d.ok || !d.student || !d.student.student_id) {
       clearStudentSession_();
       return false;
     }
     AUTH_STUDENT = d.student;
-    HOME_ATTEMPT_COUNTS = d.attempts_by_exam || {};
-    HOME_SUMMARY_STUDENT_ID = String(d.student.student_id || "");
-    HOME_SUMMARY_LOADED_AT = Date.now();
     AUTH_OFFLINE_SESSION = false;
     return true;
   } catch (e) {
@@ -713,7 +702,7 @@ function render(...nodes) { app.replaceChildren(...nodes.filter(Boolean)); windo
 // Keep small, read-only requests on GET. Mutating and identity-sensitive actions use POST.
 async function api(body) {
   if (API_URL.indexOf("PASTE_") === 0) throw new Error("Add your Apps Script Web App URL in index.html (API_URL), ending in /exec.");
-  const sessionActions = ["start", "switch_language", "save_progress", "submit", "verify_cert", "result", "profile", "session_me", "logout", "home_summary"];
+  const sessionActions = ["start", "switch_language", "save_progress", "submit", "verify_cert", "result", "profile", "session_me", "logout"];
   const token = sessionActions.includes(body.action) ? studentSessionToken_() : "";
   const requestBody = token ? Object.assign({}, body, { session_token: token }) : body;
   const q = encodeURIComponent(JSON.stringify(requestBody));
@@ -986,39 +975,7 @@ function scheduleHomeCompletedExams_(exams) {
   if (!AUTH_STUDENT) return;
   const host = document.getElementById("home-completed-exams");
   if (!host) return;
-  const sid = String(AUTH_STUDENT.student_id || "");
-  const now = Date.now();
-
-  // Reuse the fresh summary returned during session restore. Otherwise fetch a
-  // small, read-only count summary immediately; never wait for scroll position.
-  if (HOME_SUMMARY_STUDENT_ID === sid && HOME_SUMMARY_LOADED_AT && now - HOME_SUMMARY_LOADED_AT < 10000) {
-    loadHomeCompletedExams(exams || HOME_EXAMS);
-    return;
-  }
-
-  host.replaceChildren(
-    el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams")),
-    el("p", { class: "muted" }, "Checking your completed exams…")
-  );
-  if (HOME_SUMMARY_BUSY) return;
-  HOME_SUMMARY_BUSY = true;
-  api({ action: "home_summary" }).then(d => {
-    if (!d || !d.ok) throw new Error(d && d.error || "Could not load your exam history.");
-    if (!AUTH_STUDENT || String(AUTH_STUDENT.student_id || "") !== sid) return;
-    HOME_ATTEMPT_COUNTS = d.attempts_by_exam || {};
-    HOME_SUMMARY_STUDENT_ID = sid;
-    HOME_SUMMARY_LOADED_AT = Date.now();
-    loadHomeCompletedExams(HOME_EXAMS);
-  }).catch(() => {
-    const current = document.getElementById("home-completed-exams");
-    if (current) current.replaceChildren(
-      el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams")),
-      el("p", { class: "muted" }, "Your completed exams could not be checked. Open My Profile to retry.")
-    );
-  }).finally(() => {
-    HOME_SUMMARY_BUSY = false;
-    if (AUTH_STUDENT && String(AUTH_STUDENT.student_id || "") !== sid) scheduleHomeCompletedExams_(HOME_EXAMS);
-  });
+  loadHomeCompletedExams(exams || HOME_EXAMS);
 }
 function draw(exams, head) {
   exams = (exams || []).slice().sort((a,b) => (Number(a.display_order) || 999999) - (Number(b.display_order) || 999999));
@@ -1052,43 +1009,84 @@ function draw(exams, head) {
   deferHomeSection_(leaderboardHost, () => loadSelectedHomeLeaderboards(exams));
 }
 
-function loadHomeCompletedExams(exams) {
-  const allHost = document.getElementById("home-all-exams");
-  const closedHost = document.getElementById("home-closed-exams");
-  const completedHost = document.getElementById("home-completed-exams");
-  if (!allHost || !closedHost || !completedHost || !AUTH_STUDENT) return;
+let HOME_PROFILE_PROMISE_ = null;
+let HOME_PROFILE_PROMISE_STUDENT_ = "";
 
-  const counts = HOME_ATTEMPT_COUNTS || {};
+async function loadHomeCompletedExams(exams) {
+  const initialStudentId = String(AUTH_STUDENT && AUTH_STUDENT.student_id || "");
+  if (!initialStudentId) return;
   const heading = el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams"));
-  const closed = (exams || []).filter(examWindowClosed_);
-  const all = [], completed = [];
-  (exams || []).forEach(x => {
-    const used = Number(counts[String(x.exam_id)]) || 0;
-    const rawLimit = Number(x.max_attempts);
-    const limit = Number.isFinite(rawLimit) ? rawLimit : 1;
-    const exhausted = limit > 0 && used >= limit;
-    if (exhausted || examWindowClosed_(x)) completed.push({ exam: x, used, limit });
-    else all.push({ exam: x, used, limit });
-  });
+  const currentHost = document.getElementById("home-completed-exams");
+  if (currentHost) currentHost.replaceChildren(heading, el("p", { class: "muted" }, "Checking your completed exams…"));
 
-  const allHeading = el("div", { class: "section-heading" },
-    el("h2", {}, "All Exams"),
-    el("span", { class: "muted", id: "home-all-exams-count" }, String(all.length) + (all.length === 1 ? " exam" : " exams")));
-  allHost.replaceChildren(allHeading,
-    ...(all.length ? all.map((item,i) => examCard(item.exam, false, i, item.used + 1, item.used, item.limit))
-      : [el("p", { class: "muted" }, "No exams are currently available for another attempt.")]));
+  try {
+    // Reuse an in-flight request if the cached and fresh homepage renders overlap.
+    let request;
+    if (HOME_PROFILE_PROMISE_ && HOME_PROFILE_PROMISE_STUDENT_ === initialStudentId) {
+      request = HOME_PROFILE_PROMISE_;
+    } else {
+      HOME_PROFILE_PROMISE_STUDENT_ = initialStudentId;
+      HOME_PROFILE_PROMISE_ = api({ action: "profile" }).then(d => {
+        if (!d || !d.ok) throw new Error(d && d.error || "Could not load your exam history.");
+        return d;
+      }).finally(() => {
+        HOME_PROFILE_PROMISE_ = null;
+        HOME_PROFILE_PROMISE_STUDENT_ = "";
+      });
+      request = HOME_PROFILE_PROMISE_;
+    }
+    const d = await request;
+    if (!AUTH_STUDENT || String(AUTH_STUDENT.student_id || "") !== initialStudentId) return;
 
-  const closedHeading = el("div", { class: "section-heading" },
-    el("h2", {}, "Closed exams"),
-    el("span", { class: "tag" }, String(closed.length)));
-  closedHost.hidden = false;
-  closedHost.replaceChildren(closedHeading,
-    ...(closed.length ? closed.map((x,i) => examCard(x, false, i))
-      : [el("p", { class: "muted" }, "No exams are closed right now.")]));
+    // Always update the currently displayed homepage, not a detached previous render.
+    const allHost = document.getElementById("home-all-exams");
+    const closedHost = document.getElementById("home-closed-exams");
+    const completedHost = document.getElementById("home-completed-exams");
+    if (!allHost || !closedHost || !completedHost) return;
 
-  completedHost.replaceChildren(heading,
-    ...(completed.length ? completed.map((item,i) => examCard(item.exam, true, i, null, item.used, item.limit))
-      : [el("p", { class: "muted" }, "No completed or expired exams yet.")]));
+    const latestExams = HOME_EXAMS || exams || [];
+    const counts = {};
+    (d.attempts || []).forEach(attempt => {
+      const id = String(attempt.exam_id || "");
+      if (id) counts[id] = (counts[id] || 0) + 1;
+    });
+
+    const closed = latestExams.filter(examWindowClosed_);
+    const all = [], completed = [];
+    latestExams.forEach(exam => {
+      const used = counts[String(exam.exam_id)] || 0;
+      const rawLimit = Number(exam.max_attempts);
+      const limit = Number.isFinite(rawLimit) ? rawLimit : 1;
+      const exhausted = limit > 0 && used >= limit;
+      if (exhausted || examWindowClosed_(exam)) completed.push({ exam, used, limit });
+      else all.push({ exam, used, limit });
+    });
+
+    const allHeading = el("div", { class: "section-heading" },
+      el("h2", {}, "All Exams"),
+      el("span", { class: "muted", id: "home-all-exams-count" }, String(all.length) + (all.length === 1 ? " exam" : " exams")));
+    allHost.replaceChildren(allHeading,
+      ...(all.length ? all.map((item,i) => examCard(item.exam, false, i, item.used + 1, item.used, item.limit))
+        : [el("p", { class: "muted" }, "No exams are currently available for another attempt.")]));
+
+    const closedHeading = el("div", { class: "section-heading" },
+      el("h2", {}, "Closed exams"),
+      el("span", { class: "tag" }, String(closed.length)));
+    closedHost.hidden = false;
+    closedHost.replaceChildren(closedHeading,
+      ...(closed.length ? closed.map((exam,i) => examCard(exam, false, i))
+        : [el("p", { class: "muted" }, "No exams are closed right now.")]));
+
+    completedHost.replaceChildren(heading,
+      ...(completed.length ? completed.map((item,i) => examCard(item.exam, true, i, null, item.used, item.limit))
+        : [el("p", { class: "muted" }, "No completed or expired exams yet.")]));
+  } catch (e) {
+    const completedHost = document.getElementById("home-completed-exams");
+    if (completedHost) completedHost.replaceChildren(
+      el("div", { class: "section-heading" }, el("h2", {}, "Completed Exams")),
+      el("p", { class: "muted" }, "Your attempt limits could not be checked. The exam list has not been changed. Open My Profile or try again.")
+    );
+  }
 }
 async function loadSelectedHomeLeaderboards(exams) {
   const host = document.getElementById("selected-home-leaderboards");
@@ -1998,7 +1996,6 @@ function drawProfile(d) {
 function showResult(d) {
   zionResetView("result");
   const r = d.result || d;
-  HOME_SUMMARY_LOADED_AT = 0;
   rememberCompletedExam_(d.exam_id || (session && session.examId) || "");
   const backTop = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
   const parts = [backTop, el("h1", {}, d.already ? "Your result" : "Exam submitted")];
