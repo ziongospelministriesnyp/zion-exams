@@ -483,7 +483,7 @@ window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; })
 
 const app = document.getElementById("app");
 const bar = document.getElementById("bar");
-let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, submitting = false, cat = "All";
+let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, progressSaveRetryMs = 2000, submitting = false, cat = "All";
 let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, avatars: [] };
 let HOME_EXAMS = [];
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
@@ -1646,7 +1646,10 @@ function stopTimer() {
 function scheduleProgressSave() {
   if (!session || session.finished) return;
   progressSavePending = true;
-  if (!progressSaveTimer && !progressSaveBusy) progressSaveTimer = setTimeout(flushProgressSave, 1400);
+  // Small jitter spreads answer saves from students who started together.
+  if (!progressSaveTimer && !progressSaveBusy) {
+    progressSaveTimer = setTimeout(flushProgressSave, 1400 + Math.floor(Math.random() * 500));
+  }
 }
 async function flushProgressSave() {
   if (progressSaveTimer) clearTimeout(progressSaveTimer);
@@ -1659,14 +1662,18 @@ async function flushProgressSave() {
     const d = await api({ action: "save_progress", attempt_id: current.id, student_id: current.studentId, answers: current.answers || {}, shots: current.shots || 0, violations: current.viol || 0 });
     if (!d.ok) throw new Error(d.error || "Could not save answers");
     current.lastSavedAnswers = snapshot;
+    progressSaveRetryMs = 2000;
     if (session === current && !current.finished && JSON.stringify(current.answers || {}) !== snapshot) progressSavePending = true;
   } catch (e) {
-    // Retain the pending snapshot; the timer or next interaction will retry.
+    // Keep the latest answer snapshot locally. Exponential backoff + jitter
+    // avoids synchronized retries during temporary quota or lock contention.
     progressSavePending = true;
+    progressSaveRetryMs = Math.min(20000, Math.round(progressSaveRetryMs * 1.8));
   } finally {
     progressSaveBusy = false;
     if (session && !session.finished && progressSavePending && !progressSaveTimer) {
-      progressSaveTimer = setTimeout(flushProgressSave, 2500);
+      const jitter = Math.floor(Math.random() * Math.max(500, progressSaveRetryMs * 0.35));
+      progressSaveTimer = setTimeout(flushProgressSave, progressSaveRetryMs + jitter);
     }
   }
 }
