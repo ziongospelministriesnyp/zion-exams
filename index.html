@@ -979,8 +979,8 @@ async function loadHomeCompletedExams(exams) {
     if (!allHost.isConnected || !closedHost.isConnected || !completedHost.isConnected || !AUTH_STUDENT) return;
     if (!d.ok) throw new Error(d.error || "Could not load your exam history.");
 
-    // The profile API returns one record for each submitted attempt. Count those
-    // records per exam so the homepage respects each exam's configured limit.
+    // Use the lightweight attempt-count summary so the homepage does not load
+    // full profile history and ranking calculations just to classify exam cards.
     const counts = d.counts || {};
     // Ignore a response if the user changed category while the request was running.
     if (sourceIds !== (HOME_EXAMS || []).map(x => String(x.exam_id)).sort().join("|")) return;
@@ -1398,7 +1398,7 @@ function beginExam(d) {
   submitting = false; stopTimer();
   const timed = d.duration_min > 0;
   session = {
-    id: d.attempt_id, examId: d.exam_id || "", studentId: d.student_id || "", qs: d.questions || [], answers: {},
+    id: d.attempt_id, examId: d.exam_id || "", studentId: d.student_id || "", qs: d.questions || [], answers: d.answers && typeof d.answers === "object" ? d.answers : {},
     timed, anti: !!d.anti_cheat, viol: 0, away: false, force: false, finished: false,
     bonus: 0, shield: !!d.shield, shotLimit: d.screenshot_limit || 0, reason: "",
     shots: 0, picking: false, lastShot: 0, language: d.language || "en",
