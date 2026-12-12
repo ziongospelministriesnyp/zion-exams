@@ -51,6 +51,7 @@ class ZionFirebaseMessagingService : FirebaseMessagingService() {
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
                 this,
+                0,
                 it,
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
