@@ -890,9 +890,21 @@ async function showList() {
     // Do not re-render the whole app if the server response is identical to the
     // cached first paint. This removes the visible double-load / second animation.
     if (freshSignature !== renderedSignature) {
-      if (d.settings) { S = d.settings; document.title = S.title; applyTheme(S.theme); }
-      draw(d.exams, head);
-      renderedSignature = freshSignature;
+      if (cached && cached.ok) {
+        // Keep the already-rendered homepage stable. The fresh payload has been
+        // stored above and will appear immediately on the next page refresh.
+        // Avoid redrawing every exam card several seconds after first paint.
+        if (!document.getElementById("home-fresh-data-note")) {
+          const note = el("div", { id: "home-fresh-data-note", class: "alert", style: "margin:10px 0" },
+            "New exam information is ready. ",
+            el("button", { class: "ghost", onclick: () => location.reload() }, "Refresh to apply"));
+          app.prepend(note);
+        }
+      } else {
+        if (d.settings) { S = d.settings; document.title = S.title; applyTheme(S.theme); }
+        draw(d.exams, head);
+        renderedSignature = freshSignature;
+      }
     }
   } catch (e) {
     if (!cached) render(...head(), el("div", { class: "msg", role: "alert" }, "Could not load exams. " + e.message), el("p", {}, el("button", { onclick: showList }, "Try again")));
