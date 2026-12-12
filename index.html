@@ -856,6 +856,13 @@ function refreshHomeAuthControls_() {
 
 // ---------- exam list ----------
 async function showList() {
+  if (!document.getElementById("zion-home-fast-style")) {
+    const style = document.createElement("style");
+    style.id = "zion-home-fast-style";
+    style.textContent = "html.zion-home-fast .exam-card,html.zion-home-fast .topper-card,html.zion-home-fast .leaderboard-card{animation:none!important;transition:none!important}";
+    document.head.appendChild(style);
+  }
+  document.documentElement.classList.add("zion-home-fast");
   zionResetView("home");
   stopTimer(); bar.hidden = true; session = null; window.onbeforeunload = null; disarmShield(); clearExamWatermark(); applyTheme(S.theme);
   const head = () => {
@@ -880,30 +887,25 @@ async function showList() {
     renderedSignature = JSON.stringify(cached);
     draw(cached.exams || [], head);
   } else {
-    render(...head(), el("div", { class: "loading-card" }, el("span", { class: "inline-spinner" }), " Loading exams…"));
+    render(...head(), el("div", { class: "loading-card", id: "home-loading-state" }, el("span", { class: "inline-spinner" }), " Loading exams…"));
   }
   try {
     const d = await api({ action: "exams" });
     if (!d.ok) throw new Error(d.error);
     const freshSignature = JSON.stringify(d);
     try { localStorage.setItem("zion_home_payload_v5", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
-    // Do not re-render the whole app if the server response is identical to the
-    // cached first paint. This removes the visible double-load / second animation.
+    // Apply newer server data automatically, without a refresh button or a
+    // full browser reload. Do not overwrite another screen if the user has moved
+    // away from the homepage while this request was running.
     if (freshSignature !== renderedSignature) {
-      if (cached && cached.ok) {
-        // Keep the already-rendered homepage stable. The fresh payload has been
-        // stored above and will appear immediately on the next page refresh.
-        // Avoid redrawing every exam card several seconds after first paint.
-        if (!document.getElementById("home-fresh-data-note")) {
-          const note = el("div", { id: "home-fresh-data-note", class: "alert", style: "margin:10px 0" },
-            "New exam information is ready. ",
-            el("button", { class: "ghost", onclick: () => location.reload() }, "Refresh to apply"));
-          app.prepend(note);
-        }
-      } else {
+      const homeStillVisible = !!document.getElementById("home-all-exams")
+        || !!document.getElementById("home-loading-state");
+      if (homeStillVisible) {
         if (d.settings) { S = d.settings; document.title = S.title; applyTheme(S.theme); }
+        const savedScrollY = window.scrollY || window.pageYOffset || 0;
         draw(d.exams, head);
         renderedSignature = freshSignature;
+        window.scrollTo(0, savedScrollY);
       }
     }
   } catch (e) {
