@@ -486,6 +486,8 @@ const bar = document.getElementById("bar");
 let session = null, timerId = null, deadlineTimerId = null, progressSaveTimer = null, progressSaveBusy = false, progressSavePending = false, progressSaveRetryMs = 2000, submitting = false, cat = "All";
 let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, avatars: [] };
 let HOME_EXAMS = [];
+let HOME_PROFILE_PROMISE_ = null;
+let HOME_PROFILE_PROMISE_STUDENT_ = "";
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
 let AUTH_STUDENT = null;
 let AUTH_OFFLINE_SESSION = false;
@@ -498,13 +500,15 @@ function saveStudentSession_(response) {
   catch (e) { throw new Error("This browser could not save your sign-in. Enable site storage or use another browser."); }
   AUTH_STUDENT = response.student;
   AUTH_OFFLINE_SESSION = false;
+  HOME_PROFILE_PROMISE_ = null;
+  HOME_PROFILE_PROMISE_STUDENT_ = "";
 }
 function clearStudentSession_() {
   try { localStorage.removeItem(STUDENT_SESSION_KEY_); } catch (e) {}
   AUTH_STUDENT = null;
   AUTH_OFFLINE_SESSION = false;
-  HOME_ATTEMPT_COUNTS = {};
-  HOME_SUMMARY_STUDENT_ID = "";
+  HOME_PROFILE_PROMISE_ = null;
+  HOME_PROFILE_PROMISE_STUDENT_ = "";
 }
 async function restoreStudentSession_() {
   if (!studentSessionToken_()) { AUTH_STUDENT = null; AUTH_OFFLINE_SESSION = false; return false; }
@@ -1008,9 +1012,6 @@ function draw(exams, head) {
   const leaderboardHost = document.getElementById("selected-home-leaderboards");
   deferHomeSection_(leaderboardHost, () => loadSelectedHomeLeaderboards(exams));
 }
-
-let HOME_PROFILE_PROMISE_ = null;
-let HOME_PROFILE_PROMISE_STUDENT_ = "";
 
 async function loadHomeCompletedExams(exams) {
   const initialStudentId = String(AUTH_STUDENT && AUTH_STUDENT.student_id || "");
