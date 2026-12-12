@@ -488,6 +488,8 @@ let S = { title: "Zion exams", subtitle: "Choose an exam to begin.", theme: {}, 
 let HOME_EXAMS = [];
 let HOME_PROFILE_PROMISE_ = null;
 let HOME_PROFILE_PROMISE_STUDENT_ = "";
+let HOME_PROFILE_DATA_ = null;
+let HOME_PROFILE_DATA_STUDENT_ = "";
 const STUDENT_SESSION_KEY_ = "zion_student_session_v1";
 let AUTH_STUDENT = null;
 let AUTH_OFFLINE_SESSION = false;
@@ -502,6 +504,8 @@ function saveStudentSession_(response) {
   AUTH_OFFLINE_SESSION = false;
   HOME_PROFILE_PROMISE_ = null;
   HOME_PROFILE_PROMISE_STUDENT_ = "";
+  HOME_PROFILE_DATA_ = null;
+  HOME_PROFILE_DATA_STUDENT_ = "";
 }
 function clearStudentSession_() {
   try { localStorage.removeItem(STUDENT_SESSION_KEY_); } catch (e) {}
@@ -509,17 +513,22 @@ function clearStudentSession_() {
   AUTH_OFFLINE_SESSION = false;
   HOME_PROFILE_PROMISE_ = null;
   HOME_PROFILE_PROMISE_STUDENT_ = "";
+  HOME_PROFILE_DATA_ = null;
+  HOME_PROFILE_DATA_STUDENT_ = "";
 }
 async function restoreStudentSession_() {
   if (!studentSessionToken_()) { AUTH_STUDENT = null; AUTH_OFFLINE_SESSION = false; return false; }
   try {
-    const d = await api({ action: "session_me" });
-    // A server rejection means the saved token is genuinely invalid or revoked.
-    if (!d.ok || !d.student || !d.student.student_id) {
+    const d = await api({ action: "profile" });
+    // The authenticated profile action verifies the saved token on the server
+    // and returns the student identity plus attempt history in the same request.
+    if (!d.ok || !d.student_id || !d.name || !d.email) {
       clearStudentSession_();
       return false;
     }
-    AUTH_STUDENT = d.student;
+    AUTH_STUDENT = { student_id: d.student_id, name: d.name, email: d.email };
+    HOME_PROFILE_DATA_ = d;
+    HOME_PROFILE_DATA_STUDENT_ = String(d.student_id);
     AUTH_OFFLINE_SESSION = false;
     return true;
   } catch (e) {
@@ -1022,21 +1031,28 @@ async function loadHomeCompletedExams(exams) {
 
   try {
     // Reuse an in-flight request if the cached and fresh homepage renders overlap.
-    let request;
-    if (HOME_PROFILE_PROMISE_ && HOME_PROFILE_PROMISE_STUDENT_ === initialStudentId) {
-      request = HOME_PROFILE_PROMISE_;
+    let d;
+    if (HOME_PROFILE_DATA_ && HOME_PROFILE_DATA_STUDENT_ === initialStudentId) {
+      d = HOME_PROFILE_DATA_;
     } else {
-      HOME_PROFILE_PROMISE_STUDENT_ = initialStudentId;
-      HOME_PROFILE_PROMISE_ = api({ action: "profile" }).then(d => {
-        if (!d || !d.ok) throw new Error(d && d.error || "Could not load your exam history.");
-        return d;
-      }).finally(() => {
-        HOME_PROFILE_PROMISE_ = null;
-        HOME_PROFILE_PROMISE_STUDENT_ = "";
-      });
-      request = HOME_PROFILE_PROMISE_;
+      let request;
+      if (HOME_PROFILE_PROMISE_ && HOME_PROFILE_PROMISE_STUDENT_ === initialStudentId) {
+        request = HOME_PROFILE_PROMISE_;
+      } else {
+        HOME_PROFILE_PROMISE_STUDENT_ = initialStudentId;
+        HOME_PROFILE_PROMISE_ = api({ action: "profile" }).then(response => {
+          if (!response || !response.ok) throw new Error(response && response.error || "Could not load your exam history.");
+          HOME_PROFILE_DATA_ = response;
+          HOME_PROFILE_DATA_STUDENT_ = initialStudentId;
+          return response;
+        }).finally(() => {
+          HOME_PROFILE_PROMISE_ = null;
+          HOME_PROFILE_PROMISE_STUDENT_ = "";
+        });
+        request = HOME_PROFILE_PROMISE_;
+      }
+      d = await request;
     }
-    const d = await request;
     if (!AUTH_STUDENT || String(AUTH_STUDENT.student_id || "") !== initialStudentId) return;
 
     // Always update the currently displayed homepage, not a detached previous render.
@@ -1996,6 +2012,8 @@ function drawProfile(d) {
 // ---------- result and leaderboard ----------
 function showResult(d) {
   zionResetView("result");
+  HOME_PROFILE_DATA_ = null;
+  HOME_PROFILE_DATA_STUDENT_ = "";
   const r = d.result || d;
   rememberCompletedExam_(d.exam_id || (session && session.examId) || "");
   const backTop = el("p", {}, el("button", { class: "ghost", onclick: showList }, "Back to exams"));
