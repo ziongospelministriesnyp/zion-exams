@@ -1281,7 +1281,7 @@ function showEntry(x, mode, note, roll) {
     // Permit exam starts only in the official Android APK, on iOS devices,
     // and on Mac browsers. Keep all other website features available.
     const examUA = navigator.userAgent || "";
-    const isOfficialAndroidApp = /ZIONEXAMS-ANDROID\\//i.test(examUA);
+    const isOfficialAndroidApp = /ZIONEXAMS-ANDROID\//i.test(examUA);
     const isAndroidBrowser = /Android/i.test(examUA) && !isOfficialAndroidApp;
     const isWindowsDesktop = /Windows NT/i.test(examUA);
     if (isAndroidBrowser) {
