@@ -1277,31 +1277,14 @@ function showEntry(x, mode, note, roll) {
     const isAndroidBrowser = /Android/i.test(examUA) && !isOfficialAndroidApp;
     const isWindowsDesktop = /Windows NT/i.test(examUA);
     if (isAndroidBrowser) {
-      const overlay = el("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "Open ZION EXAMS app" });
-      const status = el("p", { class: "hint", role: "status", "aria-live": "polite" }, "Tap below to open the installed ZION EXAMS Android app.");
-      const openApp = el("button", { onclick: () => {
-        openApp.disabled = true;
-        status.textContent = "Trying to open ZION EXAMS…";
-        // Launch the app's existing launcher activity; no APK update or WhatsApp link is needed.
-        window.location.href = "intent://#Intent;component=com.ziongospelministries.zionexams/.MainActivity;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=https%3A%2F%2Fgithub.com%2Fziongospelministriesnyp%2Fzion-exams%2Freleases%2Fdownload%2Fv1.0.8%2FZION-EXAMS.apk;end";
-        window.setTimeout(() => {
-          if (!document.hidden && overlay.isConnected) {
-            status.textContent = "The app could not be opened. If it is installed, try again; otherwise install the official ZION EXAMS APK.";
-            openApp.disabled = false;
-          }
-        }, 1400);
-      } }, "Open ZION EXAMS App");
-      const close = el("button", { class: "ghost", onclick: () => overlay.remove() }, "Cancel");
-      overlay.append(el("div", { class: "modalbox" },
-        el("h2", {}, "Use the ZION EXAMS Android App"),
-        el("p", {}, "Android browser access to exam writing is disabled. Open the official app to write your examination. This website remains available for all other features."),
-        status,
-        el("div", { class: "btns", style: "justify-content:center;margin-top:14px" }, openApp, close)
-      ));
-      document.body.append(overlay);
-      openApp.focus();
+      popup(
+        "Use the ZION EXAMS Android App",
+        "Exam writing is disabled in Android browsers. Please close this browser and open the ZION EXAMS app already installed on your phone from your app screen. This website remains available for all other features. No APK download is required.",
+        "OK"
+      );
       return;
     }
+
     if (isWindowsDesktop) {
       popup(
         "Exam writing is not available here",
