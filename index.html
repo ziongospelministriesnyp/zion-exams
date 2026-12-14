@@ -955,7 +955,8 @@ function examWindowEndMs_(exam) {
   if (raw === null || raw === undefined || raw === "") return null;
 
   let end = NaN;
-  if (typeof raw === "number" || /^\\d+(?:\\.\\d+)?$/.test(String(raw).trim())) {
+  const rawText = String(raw).trim();
+  if (typeof raw === "number" || (rawText !== "" && Number.isFinite(Number(rawText)))) {
     end = Number(raw);
     // Accept seconds or milliseconds. Apps Script currently returns milliseconds.
     if (Number.isFinite(end) && end > 0 && end < 100000000000) end *= 1000;
