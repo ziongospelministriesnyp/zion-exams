@@ -872,7 +872,7 @@ async function showList() {
   };
   let cached = null, renderedSignature = "";
   try {
-    const raw = localStorage.getItem("zion_home_payload_v7");
+    const raw = localStorage.getItem("zion_home_payload_v8");
     if (raw) { const c = JSON.parse(raw); if (c && c.payload && Date.now() - c.savedAt < 86400000) cached = c.payload; }
   } catch (e) {}
   if (cached && cached.ok) {
@@ -886,7 +886,7 @@ async function showList() {
     const d = await api({ action: "exams" });
     if (!d.ok) throw new Error(d.error);
     const freshSignature = JSON.stringify(d);
-    try { localStorage.setItem("zion_home_payload_v7", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
+    try { localStorage.setItem("zion_home_payload_v8", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
     // Do not re-render the whole app if the server response is identical to the
     // cached first paint. This removes the visible double-load / second animation.
     if (freshSignature !== renderedSignature) {
@@ -1975,26 +1975,59 @@ function leaderboardCard(lb, title) {
   if (!lb) return null;
   const head = el("h2", {}, title || "Leaderboard");
   if (!lb.entries.length) return el("section", { class: "card leaderboard-card" }, head, el("p", { class: "muted" }, "No graded results yet."));
-  const podiumEntries = lb.entries
-    .filter(e => Number(e.rank) >= 1 && Number(e.rank) <= 3)
-    .sort((a,b) => Number(a.rank) - Number(b.rank));
-  const podium = podiumEntries.length ? el("div", { class: "leaderboard-podium", "aria-label": "Top three places" },
-    podiumEntries.map(e => el("div", { class: "podium-place place-" + Number(e.rank) },
-      el("div", { class: "podium-medal" }, Number(e.rank) === 1 ? "🥇" : Number(e.rank) === 2 ? "🥈" : "🥉"),
-      el("div", { class: "podium-rank" }, Number(e.rank) === 1 ? "1st Place" : Number(e.rank) === 2 ? "2nd Place" : "3rd Place"),
-      el("div", { class: "podium-student" }, e.name),
-      el("div", { class: "podium-score" }, e.final_score + " / " + e.total_marks + " · " + e.percent + "%"))))
-    : null;
-  const rows = [];
-  lb.entries.forEach(e => {
-    const rankCell = e.rank === "Failed"
-      ? el("span", { class: "failed-rank" }, "Failed")
-      : (e.badge ? el("span", { class: "medal " + e.badge, title: e.badge === "gold" ? "Gold badge" : "Silver badge" }, String(e.rank)) : String(e.rank));
-    rows.push(el("tr", { class: e.mine ? "me" : "" },
-      el("td", {}, rankCell),
-      el("td", {}, e.name + (e.mine ? " (you)" : "")),
-      el("td", {}, e.final_score + " / " + e.total_marks), el("td", {}, e.percent + "%")));
+
+  // Combine students who share a rank into one display group. Their shared
+  // marks and percentage are shown once, while every student's name remains visible.
+  const rankGroups = [];
+  const groupByRank = new Map();
+  lb.entries.forEach((entry, index) => {
+    const numericRank = entry.rank !== "Failed" && entry.rank !== "" && entry.rank != null
+      ? Number(entry.rank)
+      : NaN;
+    const key = Number.isFinite(numericRank) ? "rank:" + numericRank : "entry:" + index;
+    let group = groupByRank.get(key);
+    if (!group) {
+      group = { rank: Number.isFinite(numericRank) ? numericRank : entry.rank, entries: [] };
+      groupByRank.set(key, group);
+      rankGroups.push(group);
+    }
+    group.entries.push(entry);
   });
+
+  const podiumGroups = rankGroups
+    .filter(group => Number(group.rank) >= 1 && Number(group.rank) <= 3)
+    .sort((a,b) => Number(a.rank) - Number(b.rank));
+  const podium = podiumGroups.length ? el("div", { class: "leaderboard-podium", "aria-label": "Top ranked students" },
+    podiumGroups.map(group => {
+      const first = group.entries[0];
+      const rank = Number(group.rank);
+      return el("div", { class: "podium-place place-" + rank },
+        el("div", { class: "podium-medal" }, rank === 1 ? "🥇" : rank === 2 ? "🥈" : "🥉"),
+        el("div", { class: "podium-rank" }, rank === 1 ? "1st Place" : rank === 2 ? "2nd Place" : "3rd Place"),
+        el("div", { class: "podium-student" },
+          group.entries.map((entry, index) => el("div", {
+            style: index ? "margin-top:5px" : ""
+          }, entry.name))),
+        el("div", { class: "podium-score" }, first.final_score + " / " + first.total_marks + " · " + first.percent + "%"));
+    })
+  ) : null;
+
+  const rows = rankGroups.map(group => {
+    const first = group.entries[0];
+    const isMine = group.entries.some(entry => entry.mine);
+    const rankCell = first.rank === "Failed"
+      ? el("span", { class: "failed-rank" }, "Failed")
+      : (first.badge ? el("span", { class: "medal " + first.badge, title: first.badge === "gold" ? "Gold badge" : "Silver badge" }, String(first.rank)) : String(first.rank));
+    const names = group.entries.map((entry, index) => el("div", {
+      style: index ? "margin-top:5px" : ""
+    }, entry.name + (entry.mine ? " (you)" : "")));
+    return el("tr", { class: isMine ? "me" : "" },
+      el("td", {}, rankCell),
+      el("td", {}, names),
+      el("td", {}, first.final_score + " / " + first.total_marks),
+      el("td", {}, first.percent + "%"));
+  });
+
   let note = lb.passed_count + " passed students ranked" + (lb.failed_count ? "; " + lb.failed_count + " failed students shown without numeric ranks." : ".");
   if (lb.my_rank === "Failed") note = "Your result is Failed. Only passed students receive a numeric rank. " + note;
   else if (lb.my_rank) note = "You are ranked " + lb.my_rank + " among passed students. " + note;
@@ -2003,7 +2036,6 @@ function leaderboardCard(lb, title) {
       el("thead", {}, el("tr", {}, el("th", {}, "Rank"), el("th", {}, "Name"), el("th", {}, "Marks"), el("th", {}, "Percent"))),
       el("tbody", {}, rows))));
 }
-
 
 async function showLeaderboard(x) {
   zionEnterView("leaderboard:" + (x && x.exam_id || "unknown"));
