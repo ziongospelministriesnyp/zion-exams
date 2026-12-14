@@ -1270,6 +1270,29 @@ function showEntry(x, mode, note, roll) {
   const langSelect = el("select", { id: "exam_language" }, langChoices.map(v => el("option", { value: v.code }, v.label)));
   const go = el("button", { disabled: w.state === "upcoming", "data-sfx": "start" }, "Start exam");
   go.addEventListener("click", async () => {
+    // Permit exam starts only in the official Android APK, on iOS devices,
+    // and on Mac browsers. Keep all other website features available.
+    const examUA = navigator.userAgent || "";
+    const isOfficialAndroidApp = /ZIONEXAMS-ANDROID\//i.test(examUA);
+    const isAndroidBrowser = /Android/i.test(examUA) && !isOfficialAndroidApp;
+    const isWindowsDesktop = /Windows NT/i.test(examUA);
+    if (isAndroidBrowser) {
+      popup(
+        "Use the ZION EXAMS Android app",
+        "Please install and open the official ZION EXAMS Android APK to write your examination. You can continue using this website for all other features.",
+        "OK"
+      );
+      return;
+    }
+    if (isWindowsDesktop) {
+      popup(
+        "Exam writing is not available here",
+        "Windows desktop browsers cannot be used to write examinations. Please use the official ZION EXAMS Android app, an iPhone/iPad browser, or a Mac browser.",
+        "OK"
+      );
+      return;
+    }
+
     msg.className = "loading-msg";
     msg.replaceChildren(el("span", { class: "inline-spinner" }), " Preparing your question paper…");
     go.disabled = true; go.textContent = "Starting…";
