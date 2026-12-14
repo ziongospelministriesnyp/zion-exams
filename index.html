@@ -872,7 +872,7 @@ async function showList() {
   };
   let cached = null, renderedSignature = "";
   try {
-    const raw = localStorage.getItem("zion_home_payload_v5");
+    const raw = localStorage.getItem("zion_home_payload_v6");
     if (raw) { const c = JSON.parse(raw); if (c && c.payload && Date.now() - c.savedAt < 86400000) cached = c.payload; }
   } catch (e) {}
   if (cached && cached.ok) {
@@ -886,7 +886,7 @@ async function showList() {
     const d = await api({ action: "exams" });
     if (!d.ok) throw new Error(d.error);
     const freshSignature = JSON.stringify(d);
-    try { localStorage.setItem("zion_home_payload_v5", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
+    try { localStorage.setItem("zion_home_payload_v6", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
     // Do not re-render the whole app if the server response is identical to the
     // cached first paint. This removes the visible double-load / second animation.
     if (freshSignature !== renderedSignature) {
@@ -907,12 +907,35 @@ function topRankerPanel(exams) {
   select.value = initial.exam_id;
   const name = el("div", { class: "topper-name", "aria-live": "polite" });
   const score = el("div", { class: "topper-score", "aria-live": "polite" });
+  const kicker = el("div", { class: "topper-kicker" }, "Exam topper · Rank 1");
   const update = x => {
-    const t = x && x.top_ranker;
-    const chosen = t && t.name && !["yes","no","true","false","1","0"].includes(String(t.name).trim().toLowerCase());
-    name.textContent = chosen ? t.name : "No Rank 1 result yet";
-    score.textContent = chosen ? (t.final_score + " / " + t.total_marks + " marks · " + t.percent + "%")
-      : "The topper will appear automatically after a candidate passes this exam.";
+    // Prefer the new array, but keep compatibility with older backend responses.
+    const legacy = x && x.top_ranker;
+    const rawWinners = Array.isArray(x && x.top_rankers)
+      ? x.top_rankers
+      : (legacy ? [legacy] : []);
+    const invalidNames = ["yes","no","true","false","1","0"];
+    const winners = rawWinners.filter(t =>
+      t && t.name && !invalidNames.includes(String(t.name).trim().toLowerCase())
+    );
+
+    kicker.textContent = winners.length > 1
+      ? "Joint Rank 1 winners"
+      : "Exam topper · Rank 1";
+
+    if (!winners.length) {
+      name.textContent = "No Rank 1 result yet";
+      score.textContent = "The topper will appear automatically after a candidate passes this exam.";
+      return;
+    }
+
+    name.replaceChildren(...winners.map((t, i) => el("div", {
+      style: i ? "margin-top:9px;padding-top:9px;border-top:1px solid var(--line)" : ""
+    }, t.name)));
+
+    score.replaceChildren(...winners.map((t, i) => el("div", {
+      style: i ? "margin-top:7px" : ""
+    }, t.final_score + " / " + t.total_marks + " marks · " + t.percent + "%")));
   };
   update(initial);
   select.addEventListener("change", () => {
@@ -923,7 +946,7 @@ function topRankerPanel(exams) {
   return el("section", { class: "card topper-card" },
     el("div", { class: "topper-head" },
       el("div", { class: "topper-details" },
-        el("div", { class: "topper-kicker" }, "Exam topper · Rank 1"),
+        kicker,
         name, score),
       el("div", { class: "topper-crown", "aria-hidden": "true" }, "🏆")),
     el("label", { class: "topper-label" }, "Choose exam"), select);
