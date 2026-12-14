@@ -872,7 +872,7 @@ async function showList() {
   };
   let cached = null, renderedSignature = "";
   try {
-    const raw = localStorage.getItem("zion_home_payload_v10");
+    const raw = localStorage.getItem("zion_home_payload_v11");
     if (raw) { const c = JSON.parse(raw); if (c && c.payload && Date.now() - c.savedAt < 86400000) cached = c.payload; }
   } catch (e) {}
   if (cached && cached.ok) {
@@ -886,7 +886,7 @@ async function showList() {
     const d = await api({ action: "exams" });
     if (!d.ok) throw new Error(d.error);
     const freshSignature = JSON.stringify(d);
-    try { localStorage.setItem("zion_home_payload_v10", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
+    try { localStorage.setItem("zion_home_payload_v11", JSON.stringify({ savedAt: Date.now(), payload: d })); } catch (e) {}
     // Do not re-render the whole app if the server response is identical to the
     // cached first paint. This removes the visible double-load / second animation.
     if (freshSignature !== renderedSignature) {
@@ -1053,10 +1053,11 @@ async function loadHomeCompletedExams(exams) {
       const rawLimit = Number(x.max_attempts);
       const limit = Number.isFinite(rawLimit) ? rawLimit : 1;
       const exhausted = limit > 0 && used >= limit;
-      // Only show an exam in this student's Completed Exams after at least
-      // one submitted attempt. Expired exams with no attempt remain only in Closed exams.
-      if (used > 0 && (exhausted || examWindowClosed_(x))) completed.push({ exam: x, used, limit });
-      else if (!examWindowClosed_(x) && !exhausted) all.push({ exam: x, used, limit });
+      // Any exam with at least one submitted attempt belongs in this student's
+      // Completed Exams, even when the exam still allows another attempt.
+      // Exams with zero submitted attempts never appear in Completed Exams.
+      if (used > 0) completed.push({ exam: x, used, limit });
+      else if (!examWindowClosed_(x)) all.push({ exam: x, used, limit });
     });
 
     const allHeading = el("div", { class: "section-heading" },
