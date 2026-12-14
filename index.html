@@ -451,7 +451,7 @@ html.capture-suspected #curtain{display:flex!important}
     overflow-wrap:normal;
     word-break:normal;
   }
-  .home-header .home-actions>button:not(.pwa-install){
+  .home-header .home-actions>button{
     order:0;
     flex:1 1 0;
     width:auto;
@@ -465,10 +465,6 @@ html.capture-suspected #curtain{display:flex!important}
     text-overflow:ellipsis;
     overflow-wrap:normal;
     word-break:normal;
-  }
-  .home-header .home-actions>.pwa-install{
-    flex:0 0 100%;
-    order:-2;
   }
   .home-header .home-actions .avs{
     flex:0 0 100%;
@@ -488,13 +484,8 @@ html.capture-suspected #curtain{display:flex!important}
 <script>
 // 1) Paste your Apps Script Web App URL (ends with /exec) between the quotes:
 const API_URL = "https://script.google.com/macros/s/AKfycby-lvsilOLBcgmR-sgoaN0-pmCfIPRB3E2xbj9R10hdHJf1nkSL0MEeqmyMrP2lKB38IA/exec";
-let deferredInstallPrompt = null;
-window.addEventListener("beforeinstallprompt", e => {
-  e.preventDefault(); deferredInstallPrompt = e;
-  const holder = document.querySelector(".home-actions");
-  if (holder && !holder.querySelector(".pwa-install")) holder.prepend(el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app"));
-});
-window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; });
+// Suppress automatic install prompts; the site has no in-page install button.
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); });
 
 
 const app = document.getElementById("app");
@@ -643,12 +634,7 @@ function celebrateStart_() {
   setTimeout(() => burst.remove(), 1250);
   uiFeedback("success");
 }
-async function installApp() {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  try { await deferredInstallPrompt.userChoice; } catch (e) {}
-  deferredInstallPrompt = null;
-}
+
 
 
 function el(tag, attrs, ...kids) {
@@ -864,7 +850,6 @@ function refreshHomeAuthControls_() {
   const pos = (S.avatar || {}).position || "after_title";
   const actions = [
     pos === "right_corner" ? avatarsEl(S.avatars, S.avatar) : null,
-    deferredInstallPrompt ? el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app") : null,
     ...homeAuthControls_()
   ];
   host.replaceChildren(...actions.filter(Boolean));
@@ -878,7 +863,6 @@ async function showList() {
     const pos = (S.avatar || {}).position || "after_title", av = avatarsEl(S.avatars, S.avatar), title = el("h1", {}, S.title);
     const left = pos === "before_title" ? [av, title] : [title, pos === "after_title" ? av : null];
     const actions = [pos === "right_corner" ? av : null,
-      deferredInstallPrompt ? el("button", { class: "ghost pwa-install", onclick: installApp }, "Install app") : null,
       ...homeAuthControls_()];
     return [el("div", { class: "row home-header" },
       el("div", { class: "titlegrp" }, left),
