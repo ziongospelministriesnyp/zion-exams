@@ -929,7 +929,7 @@ function topRankerPanel(exams) {
 
     name.replaceChildren(...winners.map((t, i) => el("div", {
       style: i ? "margin-top:9px;padding-top:9px;border-top:1px solid var(--line)" : ""
-    }, t.name)));
+    }, String(t.name).toUpperCase())));
 
     // Joint Rank 1 winners share the same result, so display the score once.
     const top = winners[0];
