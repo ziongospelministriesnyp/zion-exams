@@ -162,6 +162,22 @@ select,input,textarea{min-height:46px;border-radius:12px}
 .topper-score{font-size:.92rem;color:var(--muted);font-weight:700;margin-top:5px}
 .topper-label{display:block;font-size:.82rem;font-weight:700;color:var(--muted);margin:10px 0 4px}
 .topper-crown{font-size:1.9rem;filter:drop-shadow(0 4px 6px rgba(180,130,0,.2));animation:trophyFloat 2.6s ease-in-out infinite}
+.topper-card{padding:20px;isolation:isolate;background:radial-gradient(ellipse at 88% 12%,rgba(255,205,74,.24),transparent 35%),linear-gradient(135deg,#fffdf4 0%,#fff 48%,#effaf8 100%);border:1px solid rgba(211,166,48,.42);box-shadow:0 16px 38px rgba(130,91,12,.12),inset 0 1px 0 #fff}
+.topper-card:before{content:"";position:absolute;z-index:-1;width:190px;height:190px;right:-65px;top:-78px;border-radius:50%;background:radial-gradient(circle,rgba(255,207,83,.28),rgba(255,207,83,0) 70%);pointer-events:none}
+.topper-head{align-items:center;min-height:104px}
+.topper-kicker{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:linear-gradient(90deg,#fff1bf,#fff9e8);border:1px solid rgba(201,151,35,.35);color:#946500;letter-spacing:.09em}
+.topper-kicker:before{content:"✦";font-size:.9rem}
+.topper-name{margin-top:12px;font-size:clamp(1.2rem,4vw,1.55rem);color:#183a42;text-shadow:0 1px #fff}
+.topper-score{display:inline-block;margin-top:9px;padding:7px 11px;border-radius:10px;background:rgba(17,119,99,.08);color:#176b5c;border:1px solid rgba(17,119,99,.13)}
+.topper-trophy-stage{position:relative;display:grid;place-items:center;flex:0 0 94px;width:94px;height:94px;border-radius:28px;background:linear-gradient(145deg,#fff7d9,#f6d77d 55%,#d99a25);border:1px solid rgba(170,119,17,.35);box-shadow:0 10px 22px rgba(157,112,20,.2),inset 0 2px 4px rgba(255,255,255,.9)}
+.topper-trophy-stage:before{content:"";position:absolute;inset:7px;border:1px solid rgba(255,255,255,.72);border-radius:22px}
+.topper-trophy-stage .topper-crown{font-size:3.35rem;filter:drop-shadow(0 7px 5px rgba(105,67,0,.28));animation:trophyFloat 2.6s ease-in-out infinite}
+.topper-spark{position:absolute;color:#fff;font-size:1rem;text-shadow:0 1px 4px rgba(132,89,0,.4);animation:softPulse 2s ease-in-out infinite}
+.topper-spark.one{top:8px;right:12px}.topper-spark.two{bottom:12px;left:10px;font-size:.75rem}
+.topper-label{margin-top:15px}
+.topper-select{border:1px solid rgba(176,137,43,.38);box-shadow:0 3px 10px rgba(22,55,50,.05)}
+@media(max-width:420px){.topper-card{padding:15px}.topper-head{min-height:88px}.topper-trophy-stage{flex-basis:76px;width:76px;height:76px;border-radius:23px}.topper-trophy-stage .topper-crown{font-size:2.8rem}.topper-trophy-stage:before{inset:5px;border-radius:18px}.topper-name{font-size:1.12rem}}
+@media(prefers-reduced-motion:reduce){.topper-card,.topper-trophy-stage .topper-crown,.topper-spark{animation:none!important}}
 .topper-select{width:100%;background:#fff;margin-top:10px}
 .section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 6px}
 .section-heading h2{margin:0;font-size:1.15rem}
@@ -946,7 +962,10 @@ function topRankerPanel(exams) {
       el("div", { class: "topper-details" },
         kicker,
         name, score),
-      el("div", { class: "topper-crown", "aria-hidden": "true" }, "🏆")),
+      el("div", { class: "topper-trophy-stage", "aria-hidden": "true" },
+        el("span", { class: "topper-spark one" }, "✦"),
+        el("span", { class: "topper-crown" }, "🏆"),
+        el("span", { class: "topper-spark two" }, "✧"))),
     el("label", { class: "topper-label" }, "Choose exam"), select);
 }
 function examWindowEndMs_(exam) {
