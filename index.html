@@ -1283,7 +1283,7 @@ function showEntry(x, mode, note, roll) {
         openApp.disabled = true;
         status.textContent = "Trying to open ZION EXAMS…";
         // Launch the app's existing launcher activity; no APK update or WhatsApp link is needed.
-        window.location.href = "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.ziongospelministries.zionexams;end";
+        window.location.href = "intent://#Intent;component=com.ziongospelministries.zionexams/.MainActivity;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;S.browser_fallback_url=https%3A%2F%2Fgithub.com%2Fziongospelministriesnyp%2Fzion-exams%2Freleases%2Fdownload%2Fv1.0.8%2FZION-EXAMS.apk;end";
         window.setTimeout(() => {
           if (!document.hidden && overlay.isConnected) {
             status.textContent = "The app could not be opened. If it is installed, try again; otherwise install the official ZION EXAMS APK.";
